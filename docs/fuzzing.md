@@ -90,18 +90,18 @@ a valid caller: storage/handle lifetimes and valid UTF-8 remain API contracts.
 ## Findings and upgrades
 
 Use only safe setup and coverage metadata from `summary.json` for routine checks.
-Reserve upstream README/docs, `reproduce`, detailed reports and finding bundles
-for restricted triage. On exit 1, a positive `finding_count` or a need for
-detailed failure analysis, stop before opening any details.
+If `finding_count` is positive, stop before opening detailed reports or bundles.
 Keep the complete run local for restricted triage. Do not publish payloads,
 traces or reproductions. Verify fixes with portable regression tests and
 repeat the affected checks and exploration.
 
-For upgrades, select a full published commit, read only its `GUIDE.md`, update
-source declaration and lock/archive checksum together, and take the canonical
-package recipe from the integration owner. Verify checks, `doctor`,
-discovery and real coverage feedback on each configured replay. Do not depend on
-unpublished behavior or inspect the implementation.
+For upgrades, select a full published commit, review its published guide and
+integration contract, update the source declaration and lock/archive checksum
+together, and take the canonical package recipe from the integration owner. Verify
+checks, `doctor`, discovery and real coverage feedback on each configured replay.
+Do not depend on unpublished behavior or inspect actual-finding payloads outside
+the finding workflow.
+
 For the intermittent Odin parser issue, pass
 `-thread-count:1` from the first compiler check with all existing flags; do not use a rewriting wrapper or
 change compiler policy. `scripts/check.sh -thread-count:1` forwards that explicit
