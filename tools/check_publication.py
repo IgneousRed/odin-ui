@@ -12,7 +12,7 @@ RESERVED = {'.git', '.private', '.local', '.work', '.vendor', 'binaries'}
 PUBLIC_FILES = {'.gitattributes', '.gitignore', 'CHANGELOG.md', 'LICENSE',
                 'MIGRATING.md', 'README.md', 'VENDORING.md', 'VERSION',
                 'flake.nix', 'flake.lock', 'odin-fuzz.json', 'odin-fuzz.lock.json',
-                'odin-lint.lock.json'}
+                'odin-lint.lock.json', 'nix-project-dev.lock.json'}
 PUBLIC_DIRECTORIES = {'.githooks', 'docs', 'examples', 'nix', 'scripts', 'spec', 'src', 'tests', 'tools'}
 PRIVATE_DIRECTORIES = {'experiments', 'reworks', 'todo', 'instructions'}
 

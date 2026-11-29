@@ -54,7 +54,8 @@ class PublicationTests(unittest.TestCase):
             self.assertIn('unclassified', result.stderr)
 
     def test_accepts_maintained_public_inputs(self):
-        for path in ['README.md', 'src/layout/layout.odin', 'tests/consumer/main.odin']:
+        for path in ['README.md', 'nix-project-dev.lock.json',
+                     'src/layout/layout.odin', 'tests/consumer/main.odin']:
             publication.check_path(path, '100644')
 
     def test_refuses_reserved_paths_at_any_depth_and_escaping_paths(self):
@@ -88,12 +89,14 @@ class PublicationTests(unittest.TestCase):
             root = Path(directory).resolve()
             subprocess.run(['git', 'init', '--initial-branch=main', str(root)], check=True, capture_output=True)
             (root / '.gitattributes').write_bytes(attributes)
+            (root / 'nix-project-dev.lock.json').write_text('{"synthetic":true}\n')
             (root / 'src').mkdir()
             (root / 'src/main.odin').write_text('package main\n')
             for name in ['AGENTS.md', 'src/AGENTS.md']:
                 (root / name).write_text('synthetic private instructions\n')
             subprocess.run(['git', '-C', str(root), 'add', '-f', '--', '.gitattributes',
-                            'src/main.odin', 'AGENTS.md', 'src/AGENTS.md'], check=True)
+                            'nix-project-dev.lock.json', 'src/main.odin',
+                            'AGENTS.md', 'src/AGENTS.md'], check=True)
             checked = subprocess.run([sys.executable, '-I', str(script), '--index'], cwd=root,
                                      text=True, capture_output=True)
             self.assertNotEqual(checked.returncode, 0)
@@ -102,6 +105,7 @@ class PublicationTests(unittest.TestCase):
             archive = subprocess.check_output(['git', '-C', str(root), 'archive', tree])
             with tarfile.open(fileobj=io.BytesIO(archive)) as exported:
                 self.assertIn('src/main.odin', exported.getnames())
+                self.assertIn('nix-project-dev.lock.json', exported.getnames())
                 self.assertFalse(any(Path(name).name == 'AGENTS.md' for name in exported.getnames()))
 
     def test_source_package_cannot_follow_a_link_to_local_material(self):

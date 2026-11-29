@@ -221,6 +221,21 @@ and generated outputs out of the environment. The launcher retains the selected
 closure for each command and keeps the last environment rooted in `.work/nix/`.
 Build outputs and disposable working state stay outside the store.
 
+### Maintain the vendored launcher
+
+`scripts/dev` and `scripts/environment-exec.py` are unchanged copies from
+`nix-project-dev`. `nix-project-dev.lock.json` records their reviewed source
+revision and hashes. `./scripts/dev python3 -B scripts/test-dev.py` checks their
+bytes and executable modes offline and verifies this consumer's capture-root
+retention helper. Common launcher behavior is tested in the owner at the locked
+revision. Activation never reads the lock or needs the owner checkout.
+
+From a maintainer's reviewed `nix-project-dev` checkout, prepare an update with
+`./scripts/sync update CONSUMER_ROOT --revision FULL_COMMIT_ID --output NEW_REVIEW_WORKTREE`.
+Review and check that separate worktree, then commit and integrate it normally;
+do not edit the two vendored runtime files independently. Repository source
+exports include the lock; the library-only source-copy ZIP needs no launcher.
+
 For metadata without realizing tools, use the same staged launcher:
 `./scripts/dev --eval packages.aarch64-darwin.dev-environment.drvPath --raw --option allow-import-from-derivation false`.
 Avoid direct path-based flake evaluation of a populated workspace; it also
