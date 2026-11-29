@@ -196,8 +196,13 @@ this extraction; it requires its own raylib host and target validation.
 
 Install [Nix](https://nixos.org/download/) once. On macOS, also install Xcode
 Command Line Tools for system SDKs; exploration requires macOS ARM64. The locked
-Darwin development environment requires macOS 26 or later. Linux x86-64 keeps
-its existing pinned toolchain. This nixpkgs revision does not support Intel macOS.
+Darwin development environment requires macOS 26 or later. The x86-64 Linux
+recipe is pinned, but native Linux setup and execution remain unverified. This
+nixpkgs revision does not support Intel macOS.
+
+Run `./scripts/dev` to enter the locked development shell, or
+`./scripts/dev COMMAND` to run one command. Darwin native recipes come from the
+exact `toolchainSource` input in `flake.lock`; no sibling checkout is needed.
 
 From a checkout or extracted repository source archive, run:
 
@@ -224,12 +229,12 @@ copies ignored working data into the store.
 | Tool | Locked version / identity | Declaration |
 | --- | --- | --- |
 | nixpkgs | `619c39f6eac5d1ed6b8f073a9414baf7034b2356` | `flake.lock` |
-| Odin | `dev-2026-11a`, exact source `9a6991685ddf663956d9836602eb421e141fc443`; Darwin LLVM 23.1.6 | `nix/llvm23/`, Linux `nix/toolchain.nix` |
+| Odin | `dev-2026-11a`, exact source `9a6991685ddf663956d9836602eb421e141fc443`; Darwin LLVM 23.1.6 | `toolchainSource`, Linux `nix/toolchain.nix` |
 | Shared Odin linter | `0.7.7`, `6cca8868fa34b8ddd291e358ae640571a60c80e4` | `odin-lint.lock.json`, `nix/odin-lint-source.nix` |
 | Allium CLI | `3.7.2`, language version 3 | `nix/allium.nix` |
-| Native and web raylib | `6.2`, static web OpenGL ES 2 | Darwin `nix/llvm23/`, Linux `nix/toolchain.nix`, `nix/web-raylib.nix` |
+| Native and web raylib | `6.2`, static web OpenGL ES 2 | Darwin `toolchainSource`, Linux `nix/toolchain.nix`, `nix/web-raylib.nix` |
 | Emscripten | `7.0.1`, matching upstream LLVM 24 and Binaryen | `nix/emscripten-sources.json` |
-| Node.js / Python | Node 26.13.1; Darwin Python 3.15.2 rebuilt with LLVM 23.1.6 | `flake.nix`, `nix/llvm23/` and `flake.lock` |
+| Node.js / Python | Node 26.13.1; Darwin Python 3.15.2 rebuilt with LLVM 23.1.6 | `flake.nix`, `toolchainSource` and `flake.lock` |
 | Darwin browser tools | Playwright `1.65.1`, matching Chromium and native WebKit | `nix/playwright-sources.json` |
 
 The Odin and Emscripten LLVM versions serve different compilers: Darwin LLVM 23
@@ -452,7 +457,7 @@ setup and documentation are self-contained; local instructions are not inputs.
 `flake.lock` and the fixed recipes in `nix/` select tools. Darwin's canonical
 Git 2.56.1 shares the rebuilt Python and selected Perl 5.44.0 module scope; native
 library choices and compatibility holds are recorded in
-[the bundle notes](nix/llvm23/README.md#shared-dependency-selection).
+[the bundle notes](https://github.com/IgneousRed/odin-lint/blob/6cca8868fa34b8ddd291e358ae640571a60c80e4/nix/llvm23/README.md#shared-dependency-selection).
 Node 26.13.1 keeps the existing shared catalog output, rather than realizing the
 native bundle's optional Node override merely to converge support libraries.
 Update locks only as an explicit reviewed change. After cloning, enable the dependency-check hook

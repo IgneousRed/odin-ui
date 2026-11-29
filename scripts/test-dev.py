@@ -152,6 +152,53 @@ ln -sfn "$5" "$2"
         self.assertFalse((work / 'environment').exists())
         self.assertNotEqual(self.launch('--profile', '../escape', 'python3').returncode, 0)
 
+    def test_no_command_enters_shell_in_selected_environment(self):
+        shell = self.directory / 'fixture shell'
+        shell.write_text('#!/bin/sh\nprintf "%s\\n" "$PROJECT_ROOT" "$PROJECT_NIX_ENVIRONMENT" "$#"\n')
+        shell.chmod(0o755)
+        for arguments in ((), ('--profile', 'analysis')):
+            with self.subTest(arguments=arguments):
+                result = self.launch(*arguments, extra={'SHELL': str(shell)})
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.splitlines(),
+                                 [str(self.project), str(self.environment), '0'])
+
+    def test_stale_recovery_retains_orphan_root_until_command_exit(self):
+        work = self.project / '.work/nix'
+        work.mkdir(parents=True)
+        def stage(name, parent_pid, realized=False, handoff=False, command_pid=None):
+            path = work / ('stage.' + name)
+            path.mkdir()
+            (path / 'pid').write_text(str(parent_pid) + '\n')
+            if realized:
+                (path / 'environment').symlink_to(self.environment)
+            if handoff:
+                (path / 'command-handoff').touch()
+            if command_pid is not None:
+                (path / 'command-pid').write_text(str(command_pid) + '\n')
+            return path
+        dead = 2147483647  # Outside this host's PID range; no real process is inspected.
+        bootstrap = stage('abandoned-bootstrap', dead)
+        active = stage('active-parent', os.getpid(), realized=True)
+        legacy = stage('uncertain-legacy', dead, realized=True)
+        pending = stage('uncertain-handoff', dead, realized=True, handoff=True)
+        with subprocess.Popen([sys.executable, '-I', '-c', 'import sys; sys.stdin.read()'],
+                              stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL) as child:
+            orphan = stage('orphan-command', dead, realized=True, handoff=True, command_pid=child.pid)
+            result = self.launch('python3', '-I', '-c', 'pass')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertFalse(bootstrap.exists())
+            for retained in (active, orphan, legacy, pending):
+                self.assertTrue(retained.is_dir(), retained)
+                self.assertEqual((retained / 'environment').resolve(), self.environment)
+            child.communicate(timeout=10)
+        result = self.launch('python3', '-I', '-c', 'pass')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(orphan.exists())
+        for retained in (active, legacy, pending):
+            self.assertTrue(retained.is_dir(), retained)
+
     def test_archive_spaces_filtered_inputs_environment_and_arguments(self):
         result = self.launch('python3', '-I', '-c',
             'import json,os,sys; print(json.dumps({"cwd":os.getcwd(), "root":os.environ["PROJECT_ROOT"], '
@@ -291,13 +338,23 @@ exec ''' + shlex.quote(sys.executable) + ''' "$@"
 
     def test_source_traversal_symlinks_and_generated_trees_fail_before_nix(self):
         (self.project / 'outside-link').symlink_to(self.directory)
-        for entry in ('../outside', '/absolute', '.', 'outside-link', '.work', 'results'):
+        for entry in ('../outside', '/absolute', '.', 'outside-link', '.work', 'results',
+                      '.private', '.local', '.vendor', 'AGENTS.md'):
             with self.subTest(entry=entry):
                 (self.project / 'nix/source-files').write_text(entry + '\n')
                 result = self.launch('unused-command')
                 self.assertEqual(result.returncode, 2, result.stderr)
                 self.assertFalse(self.arguments.exists())
                 self.assertEqual(list((self.project / '.work/nix').glob('stage.*')), [])
+
+    def test_nested_private_inputs_fail_before_nix(self):
+        for name in ('.private', '.local', '.vendor', 'AGENTS.md'):
+            private = self.project / 'code' / name
+            private.write_text('synthetic private input\n')
+            result = self.launch('--eval', 'packages.fixture.version', '--raw')
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertFalse(self.arguments.exists())
+            private.unlink()
 
     def test_nested_parent_symlink_is_rejected_before_nix(self):
         outside = self.directory / 'synthetic external inputs'
@@ -435,16 +492,23 @@ class PythonDispatchTests(unittest.TestCase):
         spec.loader.exec_module(self.executor)
         self.executor.NIX_STORE = self.store
 
-    def invoke(self, variables, ambient=None):
+    def invoke(self, variables, ambient=None, command=None):
         (self.environment / 'share/project-environment.json').write_text(
             json.dumps({'schema': 1, 'variables': variables, 'unset': []}))
-        arguments = ['environment-exec.py', str(self.root), str(self.environment), str(self.nix),
-                     'command with spaces', '--literal', '$(no shell)', '']
+        if command is None:
+            command = ['command with spaces', '--literal', '$(no shell)', '']
+        arguments = ['environment-exec.py', str(self.root), str(self.environment),
+                     str(self.nix), *command]
         with patch.object(sys, 'argv', arguments), patch.dict(os.environ, ambient or {}), \
              patch.object(self.executor.os, 'execvpe') as execute, \
              patch.object(self.executor.os, 'chdir'), patch.object(self.executor.signal, 'signal'):
             self.executor.main()
         return execute.call_args
+
+    def test_no_command_dispatches_declared_python_shell_entry(self):
+        call = self.invoke({'PROJECT_PYTHON_DEVELOPMENT_CONFIG': str(self.config)}, command=[])
+        expected = [str(self.environment / 'bin/python3'), '-I', str(self.runner), '--enter']
+        self.assertEqual(call.args[:2], (expected[0], expected))
 
     def test_declared_config_prefixes_exact_argv_with_isolated_environment_python(self):
         call = self.invoke({'PROJECT_PYTHON_DEVELOPMENT_CONFIG': str(self.config)},
