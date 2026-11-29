@@ -82,6 +82,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--budget', type=int, default=30, help='total exploration seconds (default: 30)')
     parser.add_argument('--seed', type=int, default=1)
+    parser.add_argument('--thread-count', type=int, help='compiler threads for prerequisite checks and exploration')
     parser.add_argument('--skip-checks', action='store_true', help='reuse prerequisite check.sh already passed on this tree and toolchain')
     options = parser.parse_args()
     if os.environ.get('PROJECT_ROOT') != str(ROOT) or not os.environ.get('PROJECT_NIX_ENVIRONMENT'):
@@ -90,6 +91,8 @@ def main():
         raise ValueError('odin-fuzz requires macOS; the portable check suite remains available')
     if options.budget <= 0:
         raise ValueError('--budget must be positive')
+    if options.thread_count is not None and options.thread_count <= 0:
+        raise ValueError('--thread-count must be positive')
     lock = json.loads((ROOT / 'odin-fuzz.lock.json').read_text())
     if (not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', lock['repository'])
             or not re.fullmatch(r'[0-9a-f]{40}', lock['revision'])
@@ -123,7 +126,8 @@ def main():
     if not (Path(libraries) / 'libraylib.620.dylib').is_file():
         raise ValueError('native replay requires the locked raylib 6.2 library')
     if not options.skip_checks:
-        subprocess.run([str(ROOT / 'scripts/check.sh')], cwd=ROOT, env=environment, check=True)
+        thread_flags = [] if options.thread_count is None else [f'-thread-count:{options.thread_count}']
+        subprocess.run([str(ROOT / 'scripts/check.sh'), *thread_flags], cwd=ROOT, env=environment, check=True)
     base = ROOT / '.local/fuzz'
     base.mkdir(parents=True, exist_ok=True)
     run = Path(tempfile.mkdtemp(prefix='campaign-', dir=base))
@@ -131,7 +135,8 @@ def main():
     metadata = {
         'tool': lock, 'odin_report': report, 'compiler_sha256': digest(odin), 'llvm_tools': llvm_tools, 'native_library_directory': libraries,
         'source': source_identity(environment), 'configuration_sha256': digest(ROOT / 'odin-fuzz.json'),
-        'seed': options.seed, 'budget': options.budget, 'prerequisites': 'caller-verified' if options.skip_checks else 'passed',
+        'seed': options.seed, 'budget': options.budget, 'thread_count': options.thread_count,
+        'prerequisites': 'caller-verified' if options.skip_checks else 'passed',
     }
     metadata.update(stage='bootstrap', verified=False, nix_environment=environment['PROJECT_NIX_ENVIRONMENT'])
     print('Fuzz reports and replay artifacts: ' + str(run), flush=True)
@@ -145,18 +150,20 @@ def main():
             subprocess.run(command + ['scan', str(ROOT), '--work-dir', str(run)], cwd=ROOT, env=environment, check=True,
                            stdout=log, stderr=subprocess.STDOUT)
         metadata['stage'] = 'exploration'
+        thread_arguments = [] if options.thread_count is None else ['--thread-count', str(options.thread_count)]
         with (run / 'explore.log').open('w') as log:
             result = subprocess.run(command + ['explore', str(ROOT), '--work-dir', str(run),
-                                    '--corpus-dir', str(base / 'corpus'), '--budget', str(options.budget), '--seed', str(options.seed)],
+                                    '--corpus-dir', str(base / 'corpus'), '--budget', str(options.budget),
+                                    '--seed', str(options.seed), *thread_arguments],
                                     cwd=ROOT, env=environment, stdout=log, stderr=subprocess.STDOUT)
         metadata['explore_exit'] = result.returncode
         if result.returncode not in (0, 1):
-            print('Exploration setup failed; detailed triage requires Gemini 4 Neon.', file=sys.stderr)
+            print('Exploration setup failed; inspect setup diagnostics and safe summary metadata.', file=sys.stderr)
             return 2
         metadata['stage'] = 'coverage'
         summaries = list(run.glob('runs/*/summary.json'))
         if len(summaries) != 1:
-            raise ValueError('expected one safe summary.json; detailed triage requires Gemini 4 Neon')
+            raise ValueError('expected one safe summary.json; preserve the run for infrastructure review')
         summary = json.loads(summaries[0].read_text())
         metadata['finding_count'] = summary['finding_count']
         if result.returncode == 1 or summary['finding_count'] > 0:

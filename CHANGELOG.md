@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.13
+
+- Share the published `nix-deps` 0.1.1 toolchain and its exact catalog, with
+  binary-cached Git and pinned launcher provenance instead of duplicate recipes.
+- Upgrade the shared Odin linter to 0.7.8 and optional Nix-native fuzzer to 0.6.0.
+- Enter the locked shell with `scripts/dev`; preserve private-input filtering and
+  live command roots after an interrupted launcher. Keep offline launcher drift
+  and consumer capture-retention checks while sharing common launcher tests.
+- Keep native Linux setup/runtime verification explicitly TODO. The four library
+  Odin files, licence and migration guide are unchanged.
+
 ## 0.2.12
 
 1. Synchronize the canonical libgit2 regression fixture and shared native checksum

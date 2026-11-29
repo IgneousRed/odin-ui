@@ -1,7 +1,7 @@
 # Disposable example exploration
 
 The examples expose real replay boundaries for the pinned
-[odin-fuzz guide](https://github.com/IgneousRed/odin-fuzz/blob/8e5e8e480a93b3eaa611c8e131341e4edf56c690/GUIDE.md).
+[odin-fuzz guide](https://github.com/IgneousRed/odin-fuzz/blob/33fa44ac484609ca5ae831fbc05a74c5e99ead35/GUIDE.md).
 The library and source-copy release have no fuzz-tool dependency.
 
 ## Setup and run
@@ -10,10 +10,10 @@ Use macOS ARM64 with Xcode Command Line Tools (`sandbox-exec`, `nm`) and the
 one-time [Nix prerequisite](../README.md#checks-and-showcase):
 
 ```sh
-./scripts/dev --profile fuzz python3 -I tools/run-odin-fuzz.py --budget 30 --seed 1
+./scripts/dev --profile fuzz python3 -I tools/run-odin-fuzz.py --budget 30 --seed 1 --thread-count 1
 ```
 
-The optional `fuzz` profile packages published Nix-native odin-fuzz 0.4.0 with the
+The optional `fuzz` profile packages published Nix-native odin-fuzz 0.6.0 with the
 canonical package recipe and no compatibility patch. The ordinary development
 environment omits the fuzzer; it is realized only when this profile is selected.
 Direct invocation of the driver outside a project environment selects this profile.
@@ -114,4 +114,7 @@ For the intermittent Odin parser issue, pass
 `-thread-count:1` from the first compiler check with all existing flags; do not use a rewriting wrapper or
 change compiler policy. `scripts/check.sh -thread-count:1` forwards that explicit
 argument directly to its compiler invocations, including the copied consumer;
-it does not alter defaults. If an operation is blocked, record it and stop that route.
+it does not alter defaults. The driver's optional `--thread-count 1` forwards the
+same per-invocation selection to prerequisite checks and upstream exploration;
+omitting it preserves their defaults. If an operation is blocked, record it and
+stop that route.

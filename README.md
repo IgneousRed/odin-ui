@@ -41,7 +41,7 @@ Build normally with `odin build src`. You can instead use
 `odin build src -collection:odin_ui=vendor/odin_ui`. Both forms use the same
 copied sources. The package table above uses collection notation for brevity.
 
-Version `0.2.12` is an early release; the API may change before 1.0. Read the
+Version `0.2.13` is an early release; the API may change before 1.0. Read the
 [changelog](CHANGELOG.md) before updating your copy.
 
 ## Import and ownership
@@ -202,7 +202,7 @@ nixpkgs revision does not support Intel macOS.
 
 Run `./scripts/dev` to enter the locked development shell, or
 `./scripts/dev COMMAND` to run one command. Darwin native recipes come from the
-exact `toolchainSource` input in `flake.lock`; no sibling checkout is needed.
+exact `nix-deps` input in `flake.lock`; no sibling checkout is needed.
 
 From a checkout or extracted repository source archive, run:
 
@@ -224,13 +224,14 @@ Build outputs and disposable working state stay outside the store.
 ### Maintain the vendored launcher
 
 `scripts/dev` and `scripts/environment-exec.py` are unchanged copies from
-`nix-project-dev`. `nix-project-dev.lock.json` records their reviewed source
+the shared `nix-deps` launcher (`nix-project-dev` in the lock).
+`nix-project-dev.lock.json` records their reviewed source
 revision and hashes. `./scripts/dev python3 -B scripts/test-dev.py` checks their
 bytes and executable modes offline and verifies this consumer's capture-root
 retention helper. Common launcher behavior is tested in the owner at the locked
 revision. Activation never reads the lock or needs the owner checkout.
 
-From a maintainer's reviewed `nix-project-dev` checkout, prepare an update with
+From a maintainer's reviewed `nix-deps` checkout, prepare an update with
 `./scripts/sync update CONSUMER_ROOT --revision FULL_COMMIT_ID --output NEW_REVIEW_WORKTREE`.
 Review and check that separate worktree, then commit and integrate it normally;
 do not edit the two vendored runtime files independently. Repository source
@@ -243,13 +244,14 @@ copies ignored working data into the store.
 
 | Tool | Locked version / identity | Declaration |
 | --- | --- | --- |
-| nixpkgs | `619c39f6eac5d1ed6b8f073a9414baf7034b2356` | `flake.lock` |
-| Odin | `dev-2026-11a`, exact source `9a6991685ddf663956d9836602eb421e141fc443`; Darwin LLVM 23.1.6 | `toolchainSource`, Linux `nix/toolchain.nix` |
-| Shared Odin linter | `0.7.7`, `6cca8868fa34b8ddd291e358ae640571a60c80e4` | `odin-lint.lock.json`, `nix/odin-lint-source.nix` |
+| Shared toolchain / launcher | `nix-deps` `0.1.1`, `9c5fa45ce0e713b14e0b8bcde6bec9c666f67478` | `flake.lock`, `nix-project-dev.lock.json` |
+| nixpkgs | `9de57ddbd4f8f6001f08020a2db0187e2e499888` | `flake.lock` |
+| Odin | `dev-2026-11a`, exact source `9a6991685ddf663956d9836602eb421e141fc443`; Darwin LLVM 23.1.6 | `nix-deps` |
+| Shared Odin linter | `0.7.8`, `5dfd2b313672ba7d6ad101e0151ae8826781dfd2` | `odin-lint.lock.json`, `nix/odin-lint-source.nix` |
 | Allium CLI | `3.7.2`, language version 3 | `nix/allium.nix` |
-| Native and web raylib | `6.2`, static web OpenGL ES 2 | Darwin `toolchainSource`, Linux `nix/toolchain.nix`, `nix/web-raylib.nix` |
+| Native and web raylib | `6.2`, static web OpenGL ES 2 | `nix-deps`, `nix/web-raylib.nix` |
 | Emscripten | `7.0.1`, matching upstream LLVM 24 and Binaryen | `nix/emscripten-sources.json` |
-| Node.js / Python | Node 26.13.1; Darwin Python 3.15.2 rebuilt with LLVM 23.1.6 | `flake.nix`, `toolchainSource` and `flake.lock` |
+| Node.js / Python | Node 26.13.1; Darwin Python 3.15.2 rebuilt with LLVM 23.1.6 | `flake.nix`, `nix-deps` and `flake.lock` |
 | Darwin browser tools | Playwright `1.65.1`, matching Chromium and native WebKit | `nix/playwright-sources.json` |
 
 The Odin and Emscripten LLVM versions serve different compilers: Darwin LLVM 23
@@ -305,10 +307,10 @@ seeds run in the normal suite; consumers need no fuzz tool.
 [`odin-lint.lock.json`](odin-lint.lock.json) and
 [`nix/odin-lint-source.nix`](nix/odin-lint-source.nix) pin the public
 [`IgneousRed/odin-lint`](https://github.com/IgneousRed/odin-lint) source at
-`6cca8868fa34b8ddd291e358ae640571a60c80e4` (`0.7.7`). The canonical
+`5dfd2b313672ba7d6ad101e0151ae8826781dfd2` (`0.7.8`). The canonical
 [`nix/odin-lint.nix`](nix/odin-lint.nix) builds it with the locked compiler and
 stamps that revision into the executable. Update metadata follows published
-`main` revisions; the fixed `v0.7.7` tag does not move with later compatible
+`main` revisions; the fixed `v0.7.8` tag does not move with later compatible
 commits. Environment evaluation rejects a mismatched source/lock pair. No Python/Git runner, mutable linter cache, GitHub
 login or token is needed at runtime.
 
@@ -330,7 +332,7 @@ check; do not treat them as a clean result.
 
 Public APIs can have consumers outside this checkout. Repository-local lint
 alone cannot justify narrowing visibility or interfaces. See the
-[pinned rules and analysis limits](https://github.com/IgneousRed/odin-lint/blob/6cca8868fa34b8ddd291e358ae640571a60c80e4/docs/rules.md).
+[pinned rules and analysis limits](https://github.com/IgneousRed/odin-lint/blob/5dfd2b313672ba7d6ad101e0151ae8826781dfd2/docs/rules.md).
 
 To upgrade deliberately:
 
@@ -470,9 +472,11 @@ setup and documentation are self-contained; local instructions are not inputs.
 ## Shared dependency management
 
 `flake.lock` and the fixed recipes in `nix/` select tools. Darwin's canonical
-Git 2.56.1 shares the rebuilt Python and selected Perl 5.44.0 module scope; native
-library choices and compatibility holds are recorded in
-[the bundle notes](https://github.com/IgneousRed/odin-lint/blob/6cca8868fa34b8ddd291e358ae640571a60c80e4/nix/llvm23/README.md#shared-dependency-selection).
+Git 2.56.1 uses the shared binary-cached catalog package. Its helper Python
+3.14.10 and Perl 5.42.3 are a deliberate cache-reuse exception; the selected
+project Python remains 3.15.2. Native library choices and compatibility holds
+are recorded in
+[the bundle notes](https://github.com/IgneousRed/nix-deps/blob/9c5fa45ce0e713b14e0b8bcde6bec9c666f67478/nix/llvm23/README.md#shared-dependency-selection).
 Node 26.13.1 keeps the existing shared catalog output, rather than realizing the
 native bundle's optional Node override merely to converge support libraries.
 Update locks only as an explicit reviewed change. After cloning, enable the dependency-check hook

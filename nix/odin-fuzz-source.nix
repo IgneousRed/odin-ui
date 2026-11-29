@@ -2,9 +2,9 @@
 let
   owner = "IgneousRed";
   repo = "odin-fuzz";
-  version = "0.4.0";
-  rev = "8e5e8e480a93b3eaa611c8e131341e4edf56c690";
-  hash = "sha256-vQxfCMZPnvDv0yirVbO0no2YsIhXIngXv5Up+RgK4SA=";
+  version = "0.6.0";
+  rev = "33fa44ac484609ca5ae831fbc05a74c5e99ead35";
+  hash = "sha256-yRPDca+KYpRKN1NpjQliBISXwwB/nyj/Q7Xr5F5LoLE=";
 in
 {
   inherit owner repo version rev hash;
