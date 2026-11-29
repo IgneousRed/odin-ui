@@ -1,26 +1,22 @@
 {
   description = "Odin UI source library and locked local development tools";
-  inputs.toolchainSource = {
-    url = "github:IgneousRed/odin-lint/6cca8868fa34b8ddd291e358ae640571a60c80e4";
-    flake = false;
-  };
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/619c39f6eac5d1ed6b8f073a9414baf7034b2356";
+  inputs.nix-deps.url = "github:IgneousRed/nix-deps/9c5fa45ce0e713b14e0b8bcde6bec9c666f67478";
+  inputs.nixpkgs.follows = "nix-deps/nixpkgs";
 
-  outputs = { self, nixpkgs, toolchainSource }:
+  outputs = { self, nixpkgs, nix-deps }:
     let
       systems = [ "aarch64-darwin" "x86_64-linux" ];
       eachSystem = nixpkgs.lib.genAttrs systems;
       environmentFor = system: profile:
         let
-          pkgs = import nixpkgs { inherit system; };
+          pkgs = nix-deps.lib.pkgs.${system};
           inherit (pkgs) lib;
           darwin = system == "aarch64-darwin";
           fuzz = profile == "fuzz";
-          toolchain = if darwin then import (toolchainSource + "/nix/llvm23/llvm23-toolchain.nix") { inherit pkgs; }
-            else import ./nix/toolchain.nix { inherit pkgs; };
+          toolchain = nix-deps.lib.toolchain.${system};
           inherit (toolchain) odin llvmPackages raylib;
-          python = if darwin then toolchain.python else pkgs.python3;
-          git = if darwin then toolchain.git else pkgs.git;
+          python = toolchain.python;
+          git = toolchain.git;
           nativeStdenv = if darwin then llvmPackages.stdenv else pkgs.stdenv;
           nodejs = pkgs.nodejs_26;
           allium = import ./nix/allium.nix { inherit pkgs; };
@@ -141,7 +137,7 @@
         });
       devShells = eachSystem (system:
         let
-          pkgs = import nixpkgs { inherit system; };
+          pkgs = nix-deps.lib.pkgs.${system};
           result = environmentFor system "dev";
         in { default = pkgs.mkShell (result.variables // {
           packages = result.tools;
