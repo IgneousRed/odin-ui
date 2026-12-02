@@ -21,6 +21,19 @@ Frame :: ui.Frame(int, u32)
 // ---------------- Public ----------------
 
 @(test)
+compression_preserves_representable_sizes_when_the_ratio_underflows :: proc(t: ^testing.T) {
+	for horizontal in ([2]bool{false, true}) {
+		for grow in ([2]bool{false, true}) {
+			frame: Frame
+			ui.begin(&frame, 1e-10, 1e-10, {direction = .horizontal if horizontal else .vertical})
+			child := ui.leaf(&frame, {width = ui.grow() if grow else nil, height = ui.grow() if grow else nil}, {1e38, 1e38})
+			testing.expect(t, ui.finish(&frame) == nil)
+			testing.expect_value(t, frame.nodes[child].rect, {0, 0, 1e-10, 1e-10})
+		}
+	}
+}
+
+@(test)
 compression_reserves_fixed_children_and_gaps_at_large_size_ratios :: proc(t: ^testing.T) {
 	for horizontal in ([2]bool{false, true}) {
 		for grow in ([2]bool{false, true}) {

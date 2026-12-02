@@ -88,7 +88,8 @@ lines :: proc(value: string, width, pixel_size: f32, measure: Measure, data: raw
 				append(&result, written[line_start:word_start - 1])
 				line_start = word_start
 			}
-			if measure(word, pixel_size, data).x <= width {continue}
+			// Contextual shaping can fit the whole line even when the word alone overflows.
+			if measure(written[line_start:], pixel_size, data).x <= width {continue}
 			end := word_start
 			for end < used {
 				following := next(written, end)

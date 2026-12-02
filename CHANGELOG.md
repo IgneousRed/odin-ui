@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.14
+
+1. Align rounded and square borders with their fill contour using raylib 6.2's
+   inside-outline semantics; retain one-pixel borders and inset focus rings.
+2. Preserve representable layout sizes when compression ratios are extremely small.
+3. Keep text lines that fit under contextual whole-run measurement intact.
+4. Preserve scrollbar thumb proportions for large finite logical dimensions.
+
+Public APIs, dependency pins, intrinsic control sizes and hit regions are unchanged.
+
 ## 0.2.13
 
 - Share the published `nix-deps` 0.1.1 toolchain and its exact catalog, with
