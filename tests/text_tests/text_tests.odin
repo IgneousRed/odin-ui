@@ -88,6 +88,18 @@ wrapping_measures_whole_runs_when_splitting_words :: proc(t: ^testing.T) {
 	}
 }
 
+@(test)
+wrapping_keeps_a_fitting_run_when_its_last_word_is_wider_alone :: proc(t: ^testing.T) {
+	lines := text.lines("a bcd", 20, 10, contextual_measure)
+	if !testing.expect_value(t, len(lines), 1) {return}
+	testing.expect_value(t, lines[0], "a bcd")
+}
+
+contextual_measure :: proc(value: string, size: f32, data: rawptr) -> layout.Vec2 {
+	if value == "a bcd" {return {20, size}}
+	return monospace(value, size, data)
+}
+
 // A measurement callback may depend on whole runs (for example, kerning).
 kerning :: proc(value: string, size: f32, data: rawptr) -> layout.Vec2 {
 	width := monospace(value, size, data).x

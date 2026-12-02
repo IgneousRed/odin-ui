@@ -222,13 +222,14 @@ finish :: proc(frame: ^Frame($Content, $Color)) -> Failure {
 		rigid += style.gap * f32(children - 1)
 		available_content := max(0, available_main - rigid)
 		share: f32
-		compression := f32(1)
+		compression := f64(1)
 		if grow_count > 0 && available_content > compressible {
 			share = (available_content - compressible) / f32(grow_count)
 		} else if available_content < compressible && !style.scroll {
-			compression = available_content / compressible
+			// The ratio can underflow f32 even when the compressed size is representable.
+			compression = f64(available_content) / f64(compressible)
 		}
-		resolved_main := rigid + compressible * compression + share * f32(grow_count)
+		resolved_main := rigid + f32(f64(compressible) * compression) + share * f32(grow_count)
 		node.max_scroll = max(0, resolved_main - available_main) if style.scroll else 0
 		remaining_main := available_main - resolved_main
 		main_alignment := style.alignment.horizontal if horizontal else style.alignment.vertical
@@ -245,7 +246,7 @@ finish :: proc(frame: ^Frame($Content, $Color)) -> Failure {
 			cross := horizontal ? item.measured_height : item.measured_width
 			main_sizing := item.style.width if horizontal else item.style.height
 			cross_sizing := item.style.height if horizontal else item.style.width
-			if _, fixed := main_sizing.(Fixed); !fixed do main *= compression
+			if _, fixed := main_sizing.(Fixed); !fixed do main = f32(f64(main) * compression)
 			if _, grows := main_sizing.(Grow); grows do main += share
 			switch _ in cross_sizing {
 			case nil:

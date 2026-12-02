@@ -46,7 +46,8 @@ CORNER_SEGMENT_DIVISOR :: f32(2)
 
 MAX_CORNER_SEGMENTS :: 128
 
-BORDER_INSET :: BORDER_WIDTH / 2
+// Raylib 6.2 positive-thickness outlines already lie inside their rectangle.
+BORDER_INSET :: f32(0)
 
 BORDER_WIDTH :: f32(1)
 
@@ -968,7 +969,8 @@ draw_prepared_text :: proc(content: ^Prepared_Text, bounds: Layout_Rect, color: 
 scrollbar_bounds :: proc(rect: Layout_Rect, horizontal: bool, maximum, scroll_offset: f32) -> rl.Rectangle {
 	extent := rect.width if horizontal else rect.height
 	track := max(0, extent - 2 * SCROLLBAR_INSET)
-	thumb := min(track, max(SCROLLBAR_MIN_THUMB, track * track / (track + maximum)))
+	// Widen intermediate products/sums for finite logical extents at small DPI scales.
+	thumb := min(track, max(SCROLLBAR_MIN_THUMB, f32(f64(track) * f64(track) / (f64(track) + f64(maximum)))))
 	offset := SCROLLBAR_INSET + (track - thumb) * clamp(scroll_offset / maximum, 0, 1)
 	if horizontal {return {rect.x + offset, rect.y + rect.height - SCROLLBAR_INSET, thumb, SCROLLBAR_WIDTH}}
 	return {rect.x + rect.width - SCROLLBAR_INSET, rect.y + offset, SCROLLBAR_WIDTH, thumb}

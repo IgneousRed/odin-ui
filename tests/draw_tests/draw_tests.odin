@@ -35,6 +35,11 @@ text_count: int
 rounded_count: int
 paint_colors: [CAPTURE_CAPACITY]rl.Color
 clip_bounds: rl.Rectangle
+border_count: int
+border_bounds: [CAPTURE_CAPACITY]rl.Rectangle
+border_roundness: [CAPTURE_CAPACITY]f32
+border_widths: [CAPTURE_CAPACITY]f32
+border_colors: [CAPTURE_CAPACITY]rl.Color
 
 // -------------------------------- Procedures --------------------------------
 
@@ -61,12 +66,60 @@ capture_rectangle :: proc "c" (rect: rl.Rectangle, color: rl.Color) {
 capture_rounded :: proc "c" (rect: rl.Rectangle, roundness: f32, segments: i32, color: rl.Color) {rounded_count += 1}
 
 @(export, link_name = "__wrap_DrawRectangleRoundedLinesEx" when ODIN_OS == .Linux else "DrawRectangleRoundedLinesEx")
-capture_border :: proc "c" (rect: rl.Rectangle, roundness: f32, segments: i32, width: f32, color: rl.Color) {}
+capture_border :: proc "c" (rect: rl.Rectangle, roundness: f32, segments: i32, width: f32, color: rl.Color) {
+	context = runtime.default_context()
+	if border_count >= CAPTURE_CAPACITY {return}
+	border_bounds[border_count] = rect
+	border_roundness[border_count] = roundness
+	border_widths[border_count] = width
+	border_colors[border_count] = color
+	border_count += 1
+}
 
 @(export, link_name = "__wrap_DrawTextCodepoints" when ODIN_OS == .Linux else "DrawTextCodepoints")
 capture_text :: proc "c" (font: rl.Font, points: ^rune, count: i32, origin: rl.Vector2, size, spacing: f32, color: rl.Color) {
 	if text_count == 0 {text_origin = origin}
 	text_count += 1
+}
+
+// Generic red fill with a contrasting white border: both public drawing paths
+// must submit the original contour to raylib's already-inside outline primitive.
+@(test)
+borders_share_the_fill_contour_and_focus_is_one_pixel_inside :: proc(t: ^testing.T) {
+	for scale in ([3]f32{1, 0.75, 0.5}) {
+		for radius in ([3]f32{0, 8, 100}) {
+			builder: ui.Layout_Builder
+			handle := ui.begin_layout(&builder, 80, 40, {radius = radius})
+			resolved, failure := ui.finish_layout(&builder)
+			testing.expect(t, failure == nil)
+			paint: ui.Paint
+			ui.begin_paint(&paint, resolved, scale)
+			border_count = 0
+			testing.expect(t, ui.paint_box(&paint, handle, {background = rl.RED, border = rl.WHITE, focus = rl.BLUE}))
+			ui.end_paint(&paint)
+			testing.expect_value(t, border_count, 2)
+			testing.expect_value(t, border_bounds[0], {0, 0, 80, 40})
+			testing.expect_value(t, border_bounds[1], {1, 1, 78, 38})
+			testing.expect_value(t, border_roundness[0], min(radius, 20) * 2 / 40)
+			testing.expect_value(t, border_roundness[1], max(0, min(radius, 20) - 1) * 2 / 38)
+			testing.expect_value(t, border_widths[0], 1)
+			testing.expect_value(t, border_widths[1], 1)
+			testing.expect_value(t, border_colors[0], rl.WHITE)
+			testing.expect_value(t, border_colors[1], rl.BLUE)
+			testing.expect_value(t, clip_bounds, {0, 0, 80 * scale, 40 * scale})
+		}
+		frame: ui.UI
+		ui.begin(&frame, 80, 40, {alignment = {.start, .start}})
+		button := ui.button(&frame, monospace_font(), "Box", 10, rl.RED, rl.RED, {}, {width = ui.fixed(80), height = ui.fixed(40)})
+		testing.expect(t, ui.finish(&frame) == nil)
+		before := frame.nodes[button].rect
+		border_count = 0
+		ui.draw(&frame, scale)
+		testing.expect_value(t, border_count, 1)
+		testing.expect_value(t, border_bounds[0], {before.x, before.y, before.width, before.height})
+		testing.expect_value(t, border_colors[0], ui.button_foreground(rl.RED))
+		testing.expect_value(t, frame.nodes[button].rect, before)
+	}
 }
 
 @(test)
@@ -278,6 +331,28 @@ paint_rejects_invalid_cross_frame_and_stale_handles :: proc(t: ^testing.T) {
 	ui.begin_paint(&paint, {})
 	ui.end_paint(&paint)
 	testing.expect(t, !ui.paint_box(&paint, handle, {}))
+}
+
+@(test)
+scrollbar_preserves_proportions_for_large_finite_logical_extents :: proc(t: ^testing.T) {
+	for horizontal in ([2]bool{false, true}) {
+		builder: ui.Layout_Builder
+		storage: [2]ui.Layout_Node
+		geometry := ui.Geometry{direction = .vertical, scroll = true}
+		if horizontal {geometry.direction = .horizontal}
+		root := ui.begin_layout(&builder, 1e20, 1e20, geometry, storage = storage[:])
+		ui.box_layout(&builder, {width = ui.fixed(2e20), height = ui.fixed(2e20)})
+		resolved, failure := ui.finish_layout(&builder)
+		testing.expect(t, failure == nil)
+		paint: ui.Paint
+		ui.begin_paint(&paint, resolved, 1e-15)
+		rectangle_count = 0
+		testing.expect(t, ui.paint_scrollbar(&paint, root, rl.WHITE))
+		ui.end_paint(&paint)
+		testing.expect_value(t, rectangle_count, 1)
+		thumb := rectangles[0].width if horizontal else rectangles[0].height
+		testing.expect_value(t, thumb, f32(5e19))
+	}
 }
 
 @(test)
