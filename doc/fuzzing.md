@@ -13,7 +13,7 @@ one-time [Nix prerequisite](../README.md#checks-and-showcase):
 ./tool/dev --profile fuzz python3 -I tool/run-odin-fuzz.py --budget 30 --seed 1 --thread-count 1
 ```
 
-The optional `fuzz` profile packages published Nix-native odin-fuzz 0.7.0 with the
+The optional `fuzz` profile packages published Nix-native odin-fuzz 0.7.1 with the
 canonical package recipe and no compatibility patch. The ordinary development
 environment omits the fuzzer; it is realized only when this profile is selected.
 Direct invocation of the driver outside a project environment selects this profile.
