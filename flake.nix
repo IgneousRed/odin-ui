@@ -1,6 +1,6 @@
 {
   description = "Odin UI source library and locked local development tools";
-  inputs.nix-deps.url = "github:IgneousRed/nix-deps/9c5fa45ce0e713b14e0b8bcde6bec9c666f67478";
+  inputs.nix-deps.url = "github:IgneousRed/nix-deps/edc0d5056a495abe2a5600940b1be4be203a5431";
   inputs.nixpkgs.follows = "nix-deps/nixpkgs";
 
   outputs = { self, nixpkgs, nix-deps }:
@@ -54,8 +54,6 @@
                   || lib.hasPrefix "src/" relative);
             };
           };
-          sdkSource = lib.importJSON ./nix/emscripten-sources.json;
-          playwrightSource = lib.importJSON ./nix/playwright-sources.json;
           variables = {
             ODIN = "${odin}/bin/odin";
             ODIN_ROOT = "${odin}/share";
@@ -75,27 +73,11 @@
             "EM_CONFIG" "EM_CACHE" "EM_FROZEN_CACHE" "EM_LLVM_ROOT" "EM_BINARYEN_ROOT"
             "EMSCRIPTEN_ROOT" "PYTHONPATH" "PYTHONHOME" "NODE_PATH" "ODIN_FUZZ_SCANNER" ]
             ++ lib.optionals (!fuzz) [ "ODIN_FUZZ_BIN" "ODIN_FUZZ_REVISION" ];
-          updates = [
-            { name = "nixpkgs"; current = nixpkgs.rev; kind = "github-revision"; repository = "NixOS/nixpkgs"; ref = "nixpkgs-unstable"; }
-            { name = "Odin"; current = odin.version; kind = "github-release"; repository = "odin-lang/Odin"; }
-            { name = "odin-lint"; current = lintSource.rev; kind = "github-revision"; repository = "IgneousRed/odin-lint"; ref = "main"; }
-            allium.dependencyUpdate
-            { name = "nodejs"; kind = "nodejs"; current = nodejs.version; }
-            { name = "Emscripten"; current = sdkSource.version; kind = "json-version";
-              url = "https://raw.githubusercontent.com/emscripten-core/emsdk/main/emscripten-releases-tags.json";
-              path = [ "aliases" "latest" ]; }
-          ] ++ lib.optionals darwin [
-            { name = "LLVM/Clang/LLD"; current = "llvmorg-${llvmPackages.llvm.version}";
-              kind = "github-release"; repository = "llvm/llvm-project"; }
-            { name = "odin-fuzz"; current = fuzzSource.rev; kind = "github-release"; repository = "IgneousRed/odin-fuzz"; }
-            { name = "Playwright"; current = playwrightSource.version; kind = "npm"; package = "playwright"; }
-          ];
           metadata = pkgs.runCommand "odin-ui-environment-metadata" { } ''
             mkdir -p "$out/share"
             cp ${pkgs.writeText "project-environment.json" (builtins.toJSON { schema = 1; inherit variables unset; })} "$out/share/project-environment.json"
-            cp ${pkgs.writeText "dependency-updates.json" (builtins.toJSON { schema = 1; dependencies = updates; })} "$out/share/dependency-updates.json"
           '';
-          tools = [ odin odinLint allium python nodejs git pkgs.zip pkgs.unzip
+          tools = [ nix-deps.packages.${system}.check-publication nix-deps.packages.${system}.check-deps odin odinLint allium python nodejs git pkgs.zip pkgs.unzip
             pkgs.gnumake pkgs.pkg-config llvmPackages.clang emscripten metadata ]
             ++ lib.optionals darwin [ browser.playwright ]
             ++ lib.optionals fuzz [ odinFuzz llvmPackages.llvm ]
@@ -109,7 +91,6 @@
             postBuild = ''
               mkdir -p "$out/share"
               ln -s ${metadata}/share/project-environment.json "$out/share/project-environment.json"
-              ln -s ${metadata}/share/dependency-updates.json "$out/share/dependency-updates.json"
             '';
           };
         in
@@ -119,11 +100,8 @@
         assert lib.assertMsg (fuzzLock.revision == fuzzSource.rev && fuzzLock.version == fuzzSource.version)
           "Update the fuzz source declaration and root lock together";
         { inherit environment tools variables unset librarySource emscripten webRaylib;
-          dependencyCheck = (import ./nix/dependency-check.nix pkgs { schema = 1; dependencies = updates; })
-            // lib.optionalAttrs darwin { preferredPython = "${python}/bin/python3"; };
         };
     in {
-      lib.dependencyCheck = eachSystem (system: (environmentFor system "dev").dependencyCheck);
       packages = eachSystem (system:
         let result = environmentFor system "dev";
         in {

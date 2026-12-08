@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.15
+
+1. Adopt nix-deps 0.2.0, odin-lint 0.8.0 and optional odin-fuzz 0.7.0.
+2. Share publication and dependency commands; synchronize the tool/ bootstrap.
+3. Use singular source folders and public portable project maintenance guidance.
+4. Keep library source APIs and runtime behavior unchanged.
+
 ## 0.2.14
 
 1. Align rounded and square borders with their fill contour using raylib 6.2's
@@ -15,7 +22,7 @@ Public APIs, dependency pins, intrinsic control sizes and hit regions are unchan
 - Share the published `nix-deps` 0.1.1 toolchain and its exact catalog, with
   binary-cached Git and pinned launcher provenance instead of duplicate recipes.
 - Upgrade the shared Odin linter to 0.7.8 and optional Nix-native fuzzer to 0.6.0.
-- Enter the locked shell with `scripts/dev`; preserve private-input filtering and
+- Enter the locked shell with `tool/dev`; preserve private-input filtering and
   live command roots after an interrupted launcher. Keep offline launcher drift
   and consumer capture-retention checks while sharing common launcher tests.
 - Keep native Linux setup/runtime verification explicitly TODO. The four library
@@ -57,7 +64,7 @@ Public APIs, dependency pins, intrinsic control sizes and hit regions are unchan
 1. Purge reclassified private records from owned public main and release-tag
    history. Preserve existing clean source-copy ZIP assets unchanged.
 2. Enforce explicit outgoing publication refs and reject reserved paths and
-   copied private records throughout their ancestry. Exclude `.vendor/` views.
+   copied private records throughout their ancestry. Exclude `.local/vendor/` views.
 3. Adopt the content-equivalent sanitized Odin linter 0.7.6 source identity,
    canonical compiler-check resource controls, strict locked evaluation and
    origin-safe dependency-update redirects. No dependency-version upgrade.

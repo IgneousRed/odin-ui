@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+project=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd -P)
+if [ "${PROJECT_ROOT:-}" != "$project" ] || [ -z "${PROJECT_NIX_ENVIRONMENT:-}" ]; then
+    exec "$project/tool/dev" "$project/tool/precommit" "$@"
+fi
+check-publication --staged
+check-deps
+exec "$project/tool/check.sh" "$@"
