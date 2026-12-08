@@ -2,9 +2,9 @@
 let
   owner = "IgneousRed";
   repo = "odin-lint";
-  version = "0.8.0";
-  rev = "7869b3670bb2209c8525852f7941e5f9dd4422cd";
-  hash = "sha256-rN/H1m7BWOCQxZiLbr1VFMU1bYA6zHVqDF2b0Mv69Ks=";
+  version = "0.8.1";
+  rev = "7f25135cc9c686f70200f26e63a104dd25ff836b";
+  hash = "sha256-F0/TzoAs+YirA46Bi+cIZmALgdEHfdP3j1QQlO0S7M0=";
 in
 {
   inherit owner repo version rev hash;

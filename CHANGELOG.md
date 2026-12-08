@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.16
+
+1. Pin nix-deps 0.2.1, odin-lint 0.8.1 and optional odin-fuzz 0.7.1.
+2. Keep launcher bytes, compiler/SDK selections and all library source unchanged.
+3. Perform the requested lightweight dependency/publication checks and release
+   asset verification; do not rerun native/Wasm/browser/fuzz suites.
+
 ## 0.2.15
 
 1. Adopt nix-deps 0.2.0, odin-lint 0.8.0 and optional odin-fuzz 0.7.0.

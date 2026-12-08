@@ -1,6 +1,6 @@
 {
   description = "Odin UI source library and locked local development tools";
-  inputs.nix-deps.url = "github:IgneousRed/nix-deps/edc0d5056a495abe2a5600940b1be4be203a5431";
+  inputs.nix-deps.url = "github:IgneousRed/nix-deps/0d2b4c7d450a71fed63451317389c0278f60bd01";
   inputs.nixpkgs.follows = "nix-deps/nixpkgs";
 
   outputs = { self, nixpkgs, nix-deps }:
