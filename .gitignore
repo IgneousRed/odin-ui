@@ -1,8 +1,6 @@
 /.private/
 /.local/
 /.work/
-/.vendor/
 /binaries/
 .DS_Store
 __pycache__/
-AGENTS.md

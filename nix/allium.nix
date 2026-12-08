@@ -3,7 +3,7 @@ let
   inherit (pkgs) lib stdenv;
   version = "3.7.2";
   # Official v3.7.2 release asset SHA-256 digests, published by GitHub's API:
-  # https://api.github.com/repos/juxt/allium-tools/releases/tags/v3.7.2
+  # https://api.github.com/repos/juxt/allium-tool/releases/tags/v3.7.2
   artifacts = {
     aarch64-darwin = {
       target = "aarch64-apple-darwin";
@@ -21,14 +21,14 @@ let
   artifact = artifacts.${stdenv.hostPlatform.system}
     or (throw "Allium ${version}: no supported release artifact for ${stdenv.hostPlatform.system}");
   license = pkgs.fetchurl {
-    url = "https://raw.githubusercontent.com/juxt/allium-tools/v${version}/LICENSE";
+    url = "https://raw.githubusercontent.com/juxt/allium-tool/v${version}/LICENSE";
     sha256 = "1126322e2cc8d165adc4c792eeb195717de2bcc7b39be1ce77959d78e87ef685";
   };
 in pkgs.stdenvNoCC.mkDerivation {
   pname = "allium";
   inherit version;
   src = pkgs.fetchurl {
-    url = "https://github.com/juxt/allium-tools/releases/download/v${version}/allium-${artifact.target}.tar.gz";
+    url = "https://github.com/juxt/allium-tool/releases/download/v${version}/allium-${artifact.target}.tar.gz";
     inherit (artifact) sha256;
   };
   sourceRoot = ".";

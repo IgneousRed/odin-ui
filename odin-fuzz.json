@@ -19,14 +19,14 @@
   ],
   "applications": [
     {
-      "path": "examples/showcase",
+      "path": "example/showcase",
       "name": "showcase-replay",
       "files": [
-        "examples/showcase/host-events.json"
+        "example/showcase/host-events.json"
       ],
       "ui_events": {
         "mode": "file",
-        "path": "examples/showcase/events.json",
+        "path": "example/showcase/events.json",
         "format": "json",
         "keys": [
           "TAB",
@@ -50,10 +50,10 @@
       }
     },
     {
-      "path": "examples/failure_policy",
+      "path": "example/failure_policy",
       "name": "failure-policy-replay",
       "files": [
-        "examples/failure_policy/events.json"
+        "example/failure_policy/events.json"
       ]
     }
   ]
