@@ -41,7 +41,7 @@ Build normally with `odin build src`. You can instead use
 `odin build src -collection:odin_ui=vendor/odin_ui`. Both forms use the same
 copied sources. The package table above uses collection notation for brevity.
 
-Version `0.2.16` is an early release; the API may change before 1.0. Read the
+Version `0.2.17` is an early release; the API may change before 1.0. Read the
 [changelog](CHANGELOG.md) before updating your copy.
 
 ## Import and ownership
@@ -218,7 +218,8 @@ cache or Homebrew installation is required. Nix verifies fixed
 source hashes and shares immutable compatible tools through its store. Source
 staging includes only declared inputs in `nix/source-files`, keeping `.work/`
 and generated outputs out of the environment. The launcher retains the selected
-closure for each command and keeps the last environment rooted in `.work/nix/`.
+closure for each command and keeps the last environment rooted in `.local/nix/`
+so clearing disposable scratch cannot remove live roots.
 Build outputs and disposable working state stay outside the store.
 
 ### Maintain the vendored launcher
@@ -430,8 +431,10 @@ To verify the package along with the complete test matrix, run:
 ./tool/precommit
 ```
 
-The check builds the source-copy ZIP in `.work/package/`, verifies its checksum and
-exercises that exact archive in a separate native/Wasm consumer. It contains one
+List each library source file in `nix/source-files` for both Nix and ZIP packaging.
+The check builds the source-copy ZIP in `.work/package/`, verifies its checksum,
+compares its contents with the Nix source package and exercises that exact
+archive in a separate native/Wasm consumer. It contains one
 `odin_ui/` folder ready to copy. Packaging prepares and validates a new archive
 privately before replacing the previous ZIP, and produces
 `.work/package/SHA256SUMS.txt`.
@@ -453,7 +456,7 @@ commands directly. Before **every commit**, run:
 ```sh
 ./tool/precommit
 # Read-only update report alone:
-./tool/check-deps
+./tool/dev check-deps
 ```
 
 `precommit` runs the shared nix-deps publication and read-only flake-input update

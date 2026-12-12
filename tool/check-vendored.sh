@@ -21,6 +21,7 @@ work=$(mktemp -d "$root/.work/build/consumer.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/project/src" "$work/project/vendor"
 unzip -q "$archive" -d "$work/project/vendor"
+diff -r "$ODIN_UI_SOURCE" "$work/project/vendor/odin_ui"
 cp test/consumer/main.odin "$work/project/src/"
 # Run from the consumer root with no library collection flag or repository helper.
 cd "$work/project"

@@ -91,6 +91,7 @@ ln -s "$5" "$2"
             link = capture / 'nix-environment'
             command = [str(ROOT / 'tool/retain-nix-environment'), str(link)]
             exported = os.environ | {
+                'HOME': str(directory),
                 'PATH': str(tools) + os.pathsep + os.defpath,
                 'PROJECT_NIX_ENVIRONMENT': str(environment),
                 'TEST_ROOT_ARGUMENTS': str(arguments),
