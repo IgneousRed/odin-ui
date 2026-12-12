@@ -288,11 +288,6 @@ finish :: proc(frame: ^Frame($Content, $Color)) -> Failure {
 	return nil
 }
 
-intersection :: proc(a, b: Rect) -> Rect {
-	x, y := max(a.x, b.x), max(a.y, b.y)
-	return {x, y, max(0, min(a.x+a.width,b.x+b.width)-x), max(0,min(a.y+a.height,b.y+b.height)-y)}
-}
-
 // Round the two edges, rather than the width, so fractional DPI clips retain their last pixel.
 pixel_bounds :: proc(rect: Rect, scale: f32 = 1) -> Rect {
 	if !number_valid(scale) || scale == 0 || rect.width <= 0 || rect.height <= 0 {return {}}
@@ -314,7 +309,14 @@ hit :: proc(ui: ^Frame($Content, $Color), point: Vec2) -> Trigger {
 contains :: proc(ui: ^Frame($Content, $Color), index: int, point: Vec2) -> bool {
 	if !ui.resolved || index < 0 || index >= ui.count do return false
 	node := &ui.nodes[index]
-	return rounded_contains(point, node.clip, 0) && rounded_contains(point, node.rect, node.style.radius)
+	// A shared edge alone has no painted area, even though both bounds include it.
+	visible := intersection(node.clip, node.rect)
+	return rounded_contains(point, visible, 0) && rounded_contains(point, node.rect, node.style.radius)
+}
+
+intersection :: proc(a, b: Rect) -> Rect {
+	x, y := max(a.x, b.x), max(a.y, b.y)
+	return {x, y, max(0, min(a.x+a.width,b.x+b.width)-x), max(0,min(a.y+a.height,b.y+b.height)-y)}
 }
 
 rounded_contains :: proc(point: Vec2, rect: Rect, radius: f32) -> bool {

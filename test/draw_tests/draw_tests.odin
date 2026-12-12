@@ -356,6 +356,33 @@ scrollbar_preserves_proportions_for_large_finite_logical_extents :: proc(t: ^tes
 }
 
 @(test)
+fully_clipped_rows_cannot_steal_hits_at_the_scroll_edge :: proc(t: ^testing.T) {
+	for offset in ([2]f32{0, 20}) {
+		builder: ui.Layout_Builder
+		ui.begin_layout(&builder, 40, 20, {direction = .vertical, scroll = true, scroll_offset = offset})
+		row := ui.Geometry{width = ui.grow(), height = ui.fixed(20)}
+		first := ui.box_layout(&builder, row)
+		second := ui.box_layout(&builder, row)
+		visible := first if offset == 0 else second
+		hidden := second if offset == 0 else first
+		ui.layout_action(&builder, visible, {path = "visible"})
+		ui.layout_action(&builder, hidden, {path = "hidden"})
+		resolved, failure := ui.finish_layout(&builder)
+		testing.expect(t, failure == nil)
+		edge := rl.Vector2{20, 20 - offset}
+		testing.expect(t, ui.contains_resolved(resolved, visible, edge))
+		testing.expect(t, !ui.contains_resolved(resolved, hidden, edge))
+		testing.expect_value(t, ui.hit_resolved(resolved, edge).path, "visible")
+		paint: ui.Paint
+		ui.begin_paint(&paint, resolved)
+		rounded_count = 0
+		testing.expect(t, ui.paint_box(&paint, hidden, {background = rl.RED}))
+		testing.expect_value(t, rounded_count, 0)
+		ui.end_paint(&paint)
+	}
+}
+
+@(test)
 paint_uses_resolved_clip_and_fractional_dpi :: proc(t: ^testing.T) {
 	builder: ui.Layout_Builder
 	storage: [4]ui.Layout_Node

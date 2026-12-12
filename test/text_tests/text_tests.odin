@@ -90,12 +90,15 @@ wrapping_measures_whole_runs_when_splitting_words :: proc(t: ^testing.T) {
 
 @(test)
 wrapping_keeps_a_fitting_run_when_its_last_word_is_wider_alone :: proc(t: ^testing.T) {
-	lines := text.lines("a bcd", 20, 10, contextual_measure)
+	calls := 0
+	lines := text.lines("a bcd", 20, 10, contextual_measure, &calls)
+	testing.expect_value(t, calls, 2)
 	if !testing.expect_value(t, len(lines), 1) {return}
 	testing.expect_value(t, lines[0], "a bcd")
 }
 
 contextual_measure :: proc(value: string, size: f32, data: rawptr) -> layout.Vec2 {
+	(^int)(data)^ += 1
 	if value == "a bcd" {return {20, size}}
 	return monospace(value, size, data)
 }

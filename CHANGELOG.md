@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.17
+
+1. Prevent fully clipped controls from taking clicks at scroll boundaries.
+2. Avoid duplicate line measurements during wrapping and reuse measured widths
+   and prepared codepoints in the raylib adapter. Public APIs are unchanged.
+3. Share the explicit library file list between Nix and source-copy ZIPs and
+   check that both packages contain identical files.
+4. Adopt the nix-deps 0.2.2 launcher so live development environments survive
+   scratch cleanup. The compiler and runtime dependency pins are unchanged.
+
 ## 0.2.16
 
 1. Pin nix-deps 0.2.1, odin-lint 0.8.1 and optional odin-fuzz 0.7.1.

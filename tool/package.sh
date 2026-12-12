@@ -9,7 +9,7 @@ root=$PWD
 version=$(head -n 1 VERSION)
 # Precommit audits the Git index. Source archives have no index; package only
 # the explicit inputs below and reject links instead of following external data.
-if [ -n "$(find src -type l -print)" ]; then
+if [ -n "$(find src LICENSE VERSION MIGRATING.md VENDORING.md -type l -print)" ]; then
     echo 'Source-copy packages require ordinary source files, not symlinks.' >&2
     exit 2
 fi
@@ -17,7 +17,18 @@ mkdir -p .work/package
 work=$(mktemp -d "$root/.work/package/stage.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/odin_ui"
-cp -R src/layout src/text src/input src/raylib "$work/odin_ui/"
+# Share the launcher's explicit file list. Local files beside sources are not release inputs.
+while IFS= read -r path || [ -n "$path" ]; do
+    case "$path" in
+        src/*/../*|src/../*) echo "Invalid library source path: $path" >&2; exit 2 ;;
+        src/*.odin)
+            [ -f "$path" ] || { echo "Missing library source: $path" >&2; exit 2; }
+            relative=${path#src/}
+            mkdir -p "$work/odin_ui/${relative%/*}"
+            cp "$path" "$work/odin_ui/$relative"
+            ;;
+    esac
+done < nix/source-files
 cp LICENSE VERSION MIGRATING.md "$work/odin_ui/"
 cp VENDORING.md "$work/odin_ui/README.md"
 filename="odin_ui-v$version.zip"

@@ -295,7 +295,8 @@ finish_layout :: proc(builder: ^Layout_Builder) -> (resolved: Resolved_Layout, f
 		lines := text_core.lines(content.value, node.rect.width, content.pixel_size, measure_for_wrap, &font, frame.allocator)
 		content.lines = make([]Prepared_Line, len(lines), frame.allocator)
 		for line, index in lines {
-			content.lines[index] = {runes = utf8.string_to_runes(line, frame.allocator), width = measure_text(font, line, content.pixel_size).x, y = f32(index) * (content.pixel_size + TEXT_LINE_GAP)}
+			runes := utf8.string_to_runes(line, frame.allocator)
+			content.lines[index] = {runes = runes, width = measure_runes(font, runes, content.pixel_size).x, y = f32(index) * (content.pixel_size + TEXT_LINE_GAP)}
 		}
 		node.intrinsic.y = f32(len(lines)) * content.pixel_size + f32(max(0, len(lines) - 1)) * TEXT_LINE_GAP
 	}
@@ -308,7 +309,8 @@ finish_layout :: proc(builder: ^Layout_Builder) -> (resolved: Resolved_Layout, f
 		if content == nil || content.wrap {continue}
 		line_count := 1 + strings.count(content.value, "\n")
 		content.lines = make([]Prepared_Line, line_count, frame.allocator)
-		step := measure_text(content.font, "\n", content.pixel_size).y - content.pixel_size
+		step: f32
+		if line_count > 1 {step = measure_text(content.font, "\n", content.pixel_size).y - content.pixel_size}
 		start, line_index := 0, 0
 		field_scale: f32
 		if content.field && content.font.texture.id != 0 && rl.IsFontValid(content.font) {field_scale = content.pixel_size / f32(content.font.baseSize)}
@@ -316,7 +318,10 @@ finish_layout :: proc(builder: ^Layout_Builder) -> (resolved: Resolved_Layout, f
 		for end in 0 ..= len(content.value) {
 			if end < len(content.value) && content.value[end] != '\n' {continue}
 			line := content.value[start:end]
-			content.lines[line_index] = {utf8.string_to_runes(line, frame.allocator), measure_text(content.font, line, content.pixel_size).x, f32(line_index) * step, start, end}
+			runes := utf8.string_to_runes(line, frame.allocator)
+			width := content.extent.x
+			if line_count > 1 {width = measure_runes(content.font, runes, content.pixel_size).x}
+			content.lines[line_index] = {runes, width, f32(line_index) * step, start, end}
 			if content.field {
 				// Follow the drawing pen, not measurement bearings. Scale each glyph
 				// before adding, just as raylib's DrawTextCodepoints does.
@@ -436,8 +441,8 @@ layout_text :: proc(resolved: Resolved_Layout, handle: Node_Handle) -> (value: s
 }
 
 contains_resolved :: proc(resolved: Resolved_Layout, handle: Node_Handle, point: rl.Vector2) -> bool {
-	node, ok := geometry(resolved, handle)
-	return ok && rounded_rect_contains(point, node.clip, 0) && rounded_rect_contains(point, node.rect, node.radius)
+	if handle.owner != resolved.owner || handle.generation != resolved.generation || layout_count(resolved) == 0 {return false}
+	return layout.contains(&resolved.owner.frame, handle.index, {point.x, point.y})
 }
 
 layout_handle :: proc(resolved: Resolved_Layout, index: int) -> Node_Handle {
@@ -480,7 +485,7 @@ draw :: proc(ui: ^UI, scale: f32 = 1) {
 				origin := rl.Vector2{node.rect.x, y}
 				runes := utf8.string_to_runes(line, context.temp_allocator)
 				if content.centered || !content.wrap {
-					size := rl.MeasureTextCodepoints(content.font, (^c.int)(raw_data(runes)), c.int(len(runes)), content.pixel_size, 0)
+					size := measure_runes(content.font, runes, content.pixel_size)
 					origin.x += (node.rect.width - size.x) / 2
 					if !content.wrap {origin.y += (node.rect.height - size.y) / 2}
 				}
@@ -497,7 +502,7 @@ draw :: proc(ui: ^UI, scale: f32 = 1) {
 				cursor = text_boundary(content.value, content.selection.cursor),
 			}
 			runes := utf8.string_to_runes(content.value, context.temp_allocator)
-			size := rl.MeasureTextCodepoints(content.font, (^c.int)(raw_data(runes)), c.int(len(runes)), content.pixel_size, 0)
+			size := measure_runes(content.font, runes, content.pixel_size)
 			origin := rl.Vector2{node.rect.x + (node.rect.width - size.x) / 2, node.rect.y + (node.rect.height - size.y) / 2}
 			caret := rl.Rectangle{origin.x, node.rect.y + (node.rect.height - max(content.pixel_size, size.y)) / 2, BORDER_WIDTH, content.pixel_size}
 			if selection.anchor != selection.cursor || content.cursor || content.underline {
@@ -801,14 +806,7 @@ button_radius :: proc(pixel_size: f32) -> f32 {
 }
 
 measure_text :: proc(font: rl.Font, text: string, pixel_size: f32) -> rl.Vector2 {
-	runes := utf8.string_to_runes(text, context.temp_allocator)
-	return rl.MeasureTextCodepoints(
-		font,
-		(^c.int)(raw_data(runes)),
-		c.int(len(runes)),
-		pixel_size,
-		0,
-	)
+	return measure_runes(font, utf8.string_to_runes(text, context.temp_allocator), pixel_size)
 }
 
 // Hue wraps in degrees; saturation and lightness are in [0, 1].
@@ -880,6 +878,11 @@ glyph_advance :: proc(font: rl.Font, codepoint: rune, scale: f32) -> f32 {
 	index := rl.GetGlyphIndex(font, codepoint)
 	advance := font.glyphs[index].advanceX
 	return (f32(advance) if advance != 0 else font.recs[index].width) * scale
+}
+
+@(private="file")
+measure_runes :: proc(font: rl.Font, runes: []rune, pixel_size: f32) -> rl.Vector2 {
+	return rl.MeasureTextCodepoints(font, (^c.int)(raw_data(runes)), c.int(len(runes)), pixel_size, 0)
 }
 
 @(private="file")

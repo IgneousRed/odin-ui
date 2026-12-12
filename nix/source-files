@@ -1,5 +1,8 @@
 # Explicit immutable inputs for the environment and source-package output.
-src
+src/layout/layout.odin
+src/text/text.odin
+src/input/input.odin
+src/raylib/raylib.odin
 LICENSE
 VERSION
 VENDORING.md
