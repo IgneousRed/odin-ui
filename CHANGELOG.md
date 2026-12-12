@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.19
+
+1. Adopt nix-deps 0.3.1 with LLVM 23.1.7 and the corrected SQLite build on
+   Apple Silicon. Keep the shared nixpkgs catalog and launcher pins.
+2. Rebuild Emscripten 7.0.5 and web Raylib 6.2 with the shared Python 3.15.2
+   environment, preserving the SDK's LLVM 24 and WebGL ES 2 configuration.
+
+Library sources and public APIs are unchanged from 0.2.18.
+
 ## 0.2.18
 
 1. Update the shared dependency and publication checks to nix-deps 0.2.3.
