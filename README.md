@@ -41,7 +41,7 @@ Build normally with `odin build src`. You can instead use
 `odin build src -collection:odin_ui=vendor/odin_ui`. Both forms use the same
 copied sources. The package table above uses collection notation for brevity.
 
-Version `0.2.17` is an early release; the API may change before 1.0. Read the
+Version `0.2.18` is an early release; the API may change before 1.0. Read the
 [changelog](CHANGELOG.md) before updating your copy.
 
 ## Import and ownership
@@ -245,15 +245,16 @@ copies ignored working data into the store.
 
 | Tool | Locked version / identity | Declaration |
 | --- | --- | --- |
-| Shared toolchain / launcher | `nix-deps` `0.2.1`, `0d2b4c7d450a71fed63451317389c0278f60bd01` | `flake.lock`, `nix-project-dev.lock.json` |
+| Shared toolchain | `nix-deps` `0.2.3`, `008499df770f25474e93888ac34eb1ce02e77929` | `flake.lock` |
+| Launcher | `nix-deps` `0.2.2`, `5b1defa9199847b8129fa2740e82805cd59eab93` | `nix-project-dev.lock.json` |
 | nixpkgs | `9de57ddbd4f8f6001f08020a2db0187e2e499888` | `flake.lock` |
 | Odin | `dev-2026-11a`, exact source `9a6991685ddf663956d9836602eb421e141fc443`; Darwin LLVM 23.1.6 | `nix-deps` |
-| Shared Odin linter | `0.8.1`, `7f25135cc9c686f70200f26e63a104dd25ff836b` | `odin-lint.lock.json`, `nix/odin-lint-source.nix` |
-| Allium CLI | `3.7.2`, language version 3 | `nix/allium.nix` |
+| Shared Odin linter | `0.8.2`, `3e386604f6f1f2d24fd6b5122ada7e5a31cbb6bb` | `odin-lint.lock.json`, `nix/odin-lint-source.nix` |
+| Allium CLI | `3.10.0`, language version 3 | `nix/allium.nix` |
 | Native and web raylib | `6.2`, static web OpenGL ES 2 | `nix-deps`, `nix/web-raylib.nix` |
-| Emscripten | `7.0.1`, matching upstream LLVM 24 and Binaryen | `nix/emscripten-sources.json` |
+| Emscripten | `7.0.5`, matching upstream LLVM 24 and Binaryen | `nix/emscripten-sources.json` |
 | Node.js / Python | Node 26.13.1; Darwin Python 3.15.2 rebuilt with LLVM 23.1.6 | `flake.nix`, `nix-deps` and `flake.lock` |
-| Darwin browser tools | Playwright `1.65.1`, matching Chromium and native WebKit | `nix/playwright-sources.json` |
+| Darwin browser tools | Playwright `1.66.0`, matching Chromium and native WebKit | `nix/playwright-sources.json` |
 
 The Odin and Emscripten LLVM versions serve different compilers: Darwin LLVM 23
 matches Odin's backend and native toolchain; Linux retains LLVM 22. LLVM 24 belongs
@@ -265,7 +266,7 @@ Run the complete check suite locally with `./tool/check.sh`. The default
 suite type-checks Wasm and runs headless native tests; `./script/check-web.sh`
 separately links and runs the browser showcase. The locked Nix environment
 passed the full local suite and linked Chromium regression check on macOS ARM64
-with Emscripten 7.0.1 and raylib 6.2. Native WebKit startup also passed. Checkout
+with Emscripten 7.0.5 and raylib 6.2. Native WebKit startup also passed. Checkout
 and source-archive setup use the same declared-input allowlist and pinned tool
 definitions. No private records are required for setup or verification.
 Library consumers can copy plain sources using [VENDORING.md](VENDORING.md);
@@ -308,10 +309,10 @@ seeds run in the normal suite; consumers need no fuzz tool.
 [`odin-lint.lock.json`](odin-lint.lock.json) and
 [`nix/odin-lint-source.nix`](nix/odin-lint-source.nix) pin the public
 [`IgneousRed/odin-lint`](https://github.com/IgneousRed/odin-lint) source at
-`7f25135cc9c686f70200f26e63a104dd25ff836b` (`0.8.1`). The canonical
+`3e386604f6f1f2d24fd6b5122ada7e5a31cbb6bb` (`0.8.2`). The canonical
 [`nix/odin-lint.nix`](nix/odin-lint.nix) builds it with the locked compiler and
 stamps that revision into the executable. Update metadata follows published
-`main` revisions; the fixed `v0.8.1` tag does not move with later compatible
+`main` revisions; the fixed `v0.8.2` tag does not move with later compatible
 commits. Environment evaluation rejects a mismatched source/lock pair. No Python/Git runner, mutable linter cache, GitHub
 login or token is needed at runtime.
 
@@ -333,7 +334,7 @@ check; do not treat them as a clean result.
 
 Public APIs can have consumers outside this checkout. Repository-local lint
 alone cannot justify narrowing visibility or interfaces. See the
-[pinned rules and analysis limits](https://github.com/IgneousRed/odin-lint/blob/7f25135cc9c686f70200f26e63a104dd25ff836b/doc/rules.md).
+[pinned rules and analysis limits](https://github.com/IgneousRed/odin-lint/blob/3e386604f6f1f2d24fd6b5122ada7e5a31cbb6bb/doc/rules.md).
 
 To upgrade deliberately:
 
@@ -479,7 +480,7 @@ Git 2.56.1 uses the shared binary-cached catalog package. Its helper Python
 3.14.10 and Perl 5.42.3 are a deliberate cache-reuse exception; the selected
 project Python remains 3.15.2. Native library choices and compatibility holds
 are recorded in
-[the bundle notes](https://github.com/IgneousRed/nix-deps/blob/0d2b4c7d450a71fed63451317389c0278f60bd01/nix/llvm23/README.md#shared-dependency-selection).
+[the bundle notes](https://github.com/IgneousRed/nix-deps/blob/008499df770f25474e93888ac34eb1ce02e77929/nix/llvm23/README.md#shared-dependency-selection).
 Node 26.13.1 keeps the existing shared catalog output, rather than realizing the
 native bundle's optional Node override merely to converge support libraries.
 Update locks only as an explicit reviewed change. After cloning, enable the dependency-check hook

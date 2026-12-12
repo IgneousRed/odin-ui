@@ -23,7 +23,7 @@ let
   chromium = bundle "chromium" sources.archives.chromium;
   headless = bundle "chromium-headless-shell" sources.archives.headless;
   webkit = bundle "webkit-macos-${sources.webkitDarwinRelease}" sources.archives.webkit;
-  # Upstream Playwright 1.65.1 retains this ffmpeg revision (1013).
+  # Upstream Playwright 1.66.0 retains this ffmpeg revision (1013).
   ffmpeg = playwright-driver.components.ffmpeg;
   browsers = linkFarm "playwright-${sources.version}-browsers" [
     { name = "chromium-${sources.chromiumRevision}"; path = chromium; }
@@ -56,7 +56,7 @@ let
   };
 in
 assert lib.assertMsg (stdenvNoCC.hostPlatform.system == "aarch64-darwin")
-  "The pinned Playwright 1.65 native browser bundle currently supports aarch64-darwin/macOS 26";
+  "The pinned Playwright 1.66 native browser bundle currently supports aarch64-darwin/macOS 26";
 {
   inherit playwright browsers chromium headless webkit;
   environment = {

@@ -9,6 +9,37 @@
 -- composition, styles, state transitions and platform lifecycle.
 
 ------------------------------------------------------------
+-- Contract types
+------------------------------------------------------------
+
+value LayoutSize {
+    width: Decimal
+    height: Decimal
+}
+
+value LayoutIndex {
+    index: Integer
+}
+
+value LayoutFailure {
+    kind: invalid_dimensions | unbalanced | node_capacity_exceeded | depth_capacity_exceeded
+}
+
+-- No return payload for begin and close.
+value None {}
+
+-- Styles, trigger payloads and tree representations stay opaque at this boundary.
+value RootStyle {}
+value ContainerStyle {}
+value TextStyle {}
+value FieldStyle {}
+value ButtonStyle {}
+value SeparatorStyle {}
+value Trigger {}
+value LayoutTree {}
+value LayoutOutput {}
+
+------------------------------------------------------------
 -- Contracts
 ------------------------------------------------------------
 

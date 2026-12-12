@@ -11,6 +11,8 @@ const root = resolve(process.argv[2] ?? '.work/build/web');
 const directory = await mkdtemp(resolve('.work/web-browser-'));
 const browser = spawn(process.env.CHROMIUM_BIN ?? 'chromium', [
   '--headless', '--no-first-run', '--no-default-browser-check',
+  // An isolated testing profile must not wait on the user's macOS Keychain.
+  ...(process.platform === 'darwin' ? ['--use-mock-keychain'] : []),
   '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
   '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
   `--user-data-dir=${directory}`, '--remote-debugging-pipe', 'about:blank',

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.18
+
+1. Update the shared dependency and publication checks to nix-deps 0.2.3.
+   Keep the 0.2.2 launcher and the coordinated native toolchain.
+2. Update odin-lint to 0.8.2 and Allium to 3.10.0. Declare the layout contract
+   types explicitly for the stricter specification checks.
+3. Pin Emscripten 7.0.5 and Playwright 1.66.0 with their matching SDK and
+   browser archives. Keep the WebGL ES 2 raylib 6.2 build.
+
+The four library packages and public APIs are unchanged from 0.2.17.
+
 ## 0.2.17
 
 1. Prevent fully clipped controls from taking clicks at scroll boundaries.

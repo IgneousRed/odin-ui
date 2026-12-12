@@ -1,34 +1,34 @@
 { pkgs }:
 let
   inherit (pkgs) lib stdenv;
-  version = "3.7.2";
-  # Official v3.7.2 release asset SHA-256 digests, published by GitHub's API:
-  # https://api.github.com/repos/juxt/allium-tool/releases/tags/v3.7.2
+  version = "3.10.0";
+  # Official v3.10.0 release asset SHA-256 digests, published by GitHub's API:
+  # https://api.github.com/repos/juxt/allium-tools/releases/tags/v3.10.0
   artifacts = {
     aarch64-darwin = {
       target = "aarch64-apple-darwin";
-      sha256 = "3de3acfbc7874d92c63ce4fbb92ff4333348743471b885ed15318e9401f6fc36";
+      sha256 = "0b7e1f5ab43f2e7b4a9ccf5d3409199c0281651e553aac14ec019bf22f0a1d23";
     };
     aarch64-linux = {
       target = "aarch64-unknown-linux-gnu";
-      sha256 = "6a21afc1347bfcdb82e566ddf696e1e0b5aa56fe4acbc3428bd29f33c00a2465";
+      sha256 = "1674e45c0d7e4f8853ed734e089f7060dd5223bec2562b19f1cdbb8a8a790963";
     };
     x86_64-linux = {
       target = "x86_64-unknown-linux-gnu";
-      sha256 = "f299548d8401a761ea5059abd202d1918da4c4ec445dc6c62db287755bf961da";
+      sha256 = "d5c8d98bd3f49e6889b9cb8e0bfccb1474e20bbbe243f8a6b329f32a6d39f1aa";
     };
   };
   artifact = artifacts.${stdenv.hostPlatform.system}
     or (throw "Allium ${version}: no supported release artifact for ${stdenv.hostPlatform.system}");
   license = pkgs.fetchurl {
-    url = "https://raw.githubusercontent.com/juxt/allium-tool/v${version}/LICENSE";
+    url = "https://raw.githubusercontent.com/juxt/allium-tools/v${version}/LICENSE";
     sha256 = "1126322e2cc8d165adc4c792eeb195717de2bcc7b39be1ce77959d78e87ef685";
   };
 in pkgs.stdenvNoCC.mkDerivation {
   pname = "allium";
   inherit version;
   src = pkgs.fetchurl {
-    url = "https://github.com/juxt/allium-tool/releases/download/v${version}/allium-${artifact.target}.tar.gz";
+    url = "https://github.com/juxt/allium-tools/releases/download/v${version}/allium-${artifact.target}.tar.gz";
     inherit (artifact) sha256;
   };
   sourceRoot = ".";

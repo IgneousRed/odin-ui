@@ -1,31 +1,31 @@
 {
-  "version": "1.65.1",
-  "chromiumRevision": "1255",
-  "chromiumVersion": "159.0.8154.6",
-  "webkitRevision": "2388",
+  "version": "1.66.0",
+  "chromiumRevision": "1259",
+  "chromiumVersion": "160.0.8195.19",
+  "webkitRevision": "2405",
   "webkitDarwinRelease": "26",
   "npm": {
     "playwright": {
-      "url": "https://registry.npmjs.org/playwright/-/playwright-1.65.1.tgz",
-      "hash": "sha512-vJ1FuoOrNwOKHUIVEvSt3jT1L+wjjDpwhwIstKtfvTh8XIG4FG4bIFuvNdMxi81LGfAhUgUZleVFaOLY4RIUUw=="
+      "url": "https://registry.npmjs.org/playwright/-/playwright-1.66.0.tgz",
+      "hash": "sha512-GG19jftmeefQi14e+ovv4xQP+ZSZubqV7ZMcszvP27vE9Ke2SX/RlwmToHvq+IWCTZnidHuEWgdG3j8tqgwTfg=="
     },
     "core": {
-      "url": "https://registry.npmjs.org/playwright-core/-/playwright-core-1.65.1.tgz",
-      "hash": "sha512-hqPpz7blSMPxWVdoeE1yiBSzXsKiVOd2k+kjCvmUywD2GPO2Dd9HfcWnq9NN0GHbNZDFgZ9JfBFr+X5/BLo0qw=="
+      "url": "https://registry.npmjs.org/playwright-core/-/playwright-core-1.66.0.tgz",
+      "hash": "sha512-VjAtmvoI0E5oNYeas7l4sVNybr2Q0fW67YLQGdXQgYvG4YV2DivtSDRaKnVuJuRYhqE6lBs/Mbq7B0FELupSjA=="
     }
   },
   "archives": {
     "chromium": {
-      "url": "https://cdn.playwright.dev/builds/cft/159.0.8154.6/mac-arm64/chrome-mac-arm64.zip",
-      "hash": "sha256-Q2CWdqQeKdHHZnk165FKQi7KmLLkncv9bz6XlCAt4So="
+      "url": "https://cdn.playwright.dev/builds/cft/160.0.8195.19/mac-arm64/chrome-mac-arm64.zip",
+      "hash": "sha256-N2kccR4O1FZWMAPAywc1CK2XhbX3mySFwKg8DfmOCgs="
     },
     "headless": {
-      "url": "https://cdn.playwright.dev/builds/cft/159.0.8154.6/mac-arm64/chrome-headless-shell-mac-arm64.zip",
-      "hash": "sha256-sI576vAqGeLuXtaVX5w4U6uRds1btXuoevu4Lp+BzCk="
+      "url": "https://cdn.playwright.dev/builds/cft/160.0.8195.19/mac-arm64/chrome-headless-shell-mac-arm64.zip",
+      "hash": "sha256-s9P2eTBRZN4VFBrm1H7ndoSuryffGDheDlEWAeOMo9o="
     },
     "webkit": {
-      "url": "https://cdn.playwright.dev/dbazure/download/playwright/builds/webkit/2388/webkit-mac-26-arm64.zip",
-      "hash": "sha256-08xzACcQWgFNDL9TklvX6rq73428y7SjoXE8X2MdvK8="
+      "url": "https://cdn.playwright.dev/dbazure/download/playwright/builds/webkit/2405/webkit-mac-26-arm64.zip",
+      "hash": "sha256-R8E8NqrIpWKjiK5Syq38+pl09OhoMQx/02QXjKphRcs="
     }
   }
 }
