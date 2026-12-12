@@ -1,29 +1,29 @@
 {
-  "version": "7.0.1",
-  "release": "9146b21a8350e85c9934cf570f7a6ceb7470623b",
-  "llvmRevision": "d361f7b3f5946f69f9e9e54fb28feac5da45d7d0",
-  "binaryenRevision": "e7a4b90f3c638d57dc5a9bf5b49a9a0342278af4",
+  "version": "7.0.5",
+  "release": "0c579737e35d4ae5609d3984dbda51ac113f7dff",
+  "llvmRevision": "57e4f60633e86b57c995d8415ee79b26f9f30c7c",
+  "binaryenRevision": "9db90750b6795d4bd6bac7ba15054634f5c17ffd",
   "archives": {
     "aarch64-darwin": {
-      "url": "https://storage.googleapis.com/webassembly/emscripten-releases-builds/mac/9146b21a8350e85c9934cf570f7a6ceb7470623b/wasm-binaries-arm64.tar.xz",
-      "hash": "sha256-vQC0v7ML8CXOnT3ymdkhaj9ua1S6b/scFADpFrO46i0="
+      "url": "https://storage.googleapis.com/webassembly/emscripten-releases-builds/mac/0c579737e35d4ae5609d3984dbda51ac113f7dff/wasm-binaries-arm64.tar.xz",
+      "hash": "sha256-piNG87kmyCEz1v/qnIK3lTLmuibePDqZvGHb63Tj27w="
     },
     "x86_64-linux": {
-      "url": "https://storage.googleapis.com/webassembly/emscripten-releases-builds/linux/9146b21a8350e85c9934cf570f7a6ceb7470623b/wasm-binaries.tar.xz",
-      "hash": "sha256-rrqy/6m3WNVtueQa36ywvwD5WACXDGT15qCudjEGa1w="
+      "url": "https://storage.googleapis.com/webassembly/emscripten-releases-builds/linux/0c579737e35d4ae5609d3984dbda51ac113f7dff/wasm-binaries.tar.xz",
+      "hash": "sha256-f5BAQC7dqkimc7odQmioOzJxIi/mU019V5+GB+cV69A="
     },
     "aarch64-linux": {
-      "url": "https://storage.googleapis.com/webassembly/emscripten-releases-builds/linux/9146b21a8350e85c9934cf570f7a6ceb7470623b/wasm-binaries-arm64.tar.xz",
-      "hash": "sha256-c2Pw8lFlUPg9BQvvy45y8y7fcaXY4g9k8JECSBNDhB0="
+      "url": "https://storage.googleapis.com/webassembly/emscripten-releases-builds/linux/0c579737e35d4ae5609d3984dbda51ac113f7dff/wasm-binaries-arm64.tar.xz",
+      "hash": "sha256-0Z9P7HdwBASQaqSgmkI+T3A8UIMu8Rdhr7O1XPeHWK0="
     }
   },
   "licenses": {
     "llvm": {
-      "url": "https://raw.githubusercontent.com/llvm/llvm-project/d361f7b3f5946f69f9e9e54fb28feac5da45d7d0/llvm/LICENSE.TXT",
+      "url": "https://raw.githubusercontent.com/llvm/llvm-project/57e4f60633e86b57c995d8415ee79b26f9f30c7c/llvm/LICENSE.TXT",
       "hash": "sha256-jYXBBX10Lll5hcfU5jILAVqROThc/0y64G/8Dr6Jr+4="
     },
     "binaryen": {
-      "url": "https://raw.githubusercontent.com/WebAssembly/binaryen/e7a4b90f3c638d57dc5a9bf5b49a9a0342278af4/LICENSE",
+      "url": "https://raw.githubusercontent.com/WebAssembly/binaryen/9db90750b6795d4bd6bac7ba15054634f5c17ffd/LICENSE",
       "hash": "sha256-ZMDQJJHhbs7XSCZEDs0rz3ci03+lhvr0V7JJQpOvv/4="
     }
   }
