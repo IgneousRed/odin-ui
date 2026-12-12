@@ -41,7 +41,7 @@ Build normally with `odin build src`. You can instead use
 `odin build src -collection:odin_ui=vendor/odin_ui`. Both forms use the same
 copied sources. The package table above uses collection notation for brevity.
 
-Version `0.2.18` is an early release; the API may change before 1.0. Read the
+Version `0.2.19` is an early release; the API may change before 1.0. Read the
 [changelog](CHANGELOG.md) before updating your copy.
 
 ## Import and ownership
@@ -245,15 +245,15 @@ copies ignored working data into the store.
 
 | Tool | Locked version / identity | Declaration |
 | --- | --- | --- |
-| Shared toolchain | `nix-deps` `0.2.3`, `008499df770f25474e93888ac34eb1ce02e77929` | `flake.lock` |
+| Shared toolchain | `nix-deps` `0.3.1`, `6033280e46530337ea0b4725a3a6ab3d351e15b2` | `flake.lock` |
 | Launcher | `nix-deps` `0.2.2`, `5b1defa9199847b8129fa2740e82805cd59eab93` | `nix-project-dev.lock.json` |
 | nixpkgs | `9de57ddbd4f8f6001f08020a2db0187e2e499888` | `flake.lock` |
-| Odin | `dev-2026-11a`, exact source `9a6991685ddf663956d9836602eb421e141fc443`; Darwin LLVM 23.1.6 | `nix-deps` |
+| Odin | `dev-2026-11a`, exact source `9a6991685ddf663956d9836602eb421e141fc443`; Darwin LLVM 23.1.7 | `nix-deps` |
 | Shared Odin linter | `0.8.2`, `3e386604f6f1f2d24fd6b5122ada7e5a31cbb6bb` | `odin-lint.lock.json`, `nix/odin-lint-source.nix` |
 | Allium CLI | `3.10.0`, language version 3 | `nix/allium.nix` |
 | Native and web raylib | `6.2`, static web OpenGL ES 2 | `nix-deps`, `nix/web-raylib.nix` |
 | Emscripten | `7.0.5`, matching upstream LLVM 24 and Binaryen | `nix/emscripten-sources.json` |
-| Node.js / Python | Node 26.13.1; Darwin Python 3.15.2 rebuilt with LLVM 23.1.6 | `flake.nix`, `nix-deps` and `flake.lock` |
+| Node.js / Python | Node 26.13.1; Darwin Python 3.15.2 rebuilt with LLVM 23.1.7 | `flake.nix`, `nix-deps` and `flake.lock` |
 | Darwin browser tools | Playwright `1.66.0`, matching Chromium and native WebKit | `nix/playwright-sources.json` |
 
 The Odin and Emscripten LLVM versions serve different compilers: Darwin LLVM 23
@@ -480,7 +480,7 @@ Git 2.56.1 uses the shared binary-cached catalog package. Its helper Python
 3.14.10 and Perl 5.42.3 are a deliberate cache-reuse exception; the selected
 project Python remains 3.15.2. Native library choices and compatibility holds
 are recorded in
-[the bundle notes](https://github.com/IgneousRed/nix-deps/blob/008499df770f25474e93888ac34eb1ce02e77929/nix/llvm23/README.md#shared-dependency-selection).
+[the bundle notes](https://github.com/IgneousRed/nix-deps/blob/6033280e46530337ea0b4725a3a6ab3d351e15b2/nix/llvm23/README.md#shared-dependency-selection).
 Node 26.13.1 keeps the existing shared catalog output, rather than realizing the
 native bundle's optional Node override merely to converge support libraries.
 Update locks only as an explicit reviewed change. After cloning, enable the dependency-check hook
