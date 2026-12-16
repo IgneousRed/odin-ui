@@ -11,30 +11,23 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
+# Isolated Python omits the script directory from its import path.
+sys.path.insert(0, str(ROOT / 'tool'))
+import providers
 
 
 def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def locked_fuzz_environment(environment, variables, lock, selected_environment):
-    if environment.get('PROJECT_NIX_ENVIRONMENT') != selected_environment:
-        raise ValueError('stale dependency selection: reenter this checkout through tool/dev --profile fuzz')
-    if variables.get('ODIN_FUZZ_REVISION') != lock['revision']:
-        raise ValueError('stale fuzz environment: rerun through tool/dev --profile fuzz for this checkout pin')
-    tool = variables.get('ODIN_FUZZ_BIN', '')
-    if not re.fullmatch(r'/nix/store/[a-z0-9]{32}-[^/]+/bin/odin-fuzz', tool):
-        raise ValueError('odin-fuzz must be the pinned shared Nix package; no local or PATH fallback')
-    for name in ('ODIN_FUZZ_BIN', 'ODIN_FUZZ_REVISION', 'ODIN'):
-        if not variables.get(name) or environment.get(name) != variables[name]:
-            raise ValueError(name + ' differs from the locked environment; remove the substitution')
+def locked_fuzz_environment(environment, selected):
     if environment.get('ODIN_FUZZ_SCANNER'):
-        raise ValueError('ODIN_FUZZ_SCANNER overrides are not allowed; use the packaged scanner')
-    clean = {**environment, **variables}
-    clean['ODIN_FUZZ_SCANNER'] = str(Path(tool).parent.parent / 'libexec/odin-fuzz-scan')
-    # Only packaged tools and OS utilities may resolve, even in an edited shell.
-    clean['PATH'] = str(Path(environment['PROJECT_NIX_ENVIRONMENT']) / 'bin') + ':/usr/bin:/bin:/usr/sbin:/sbin'
-    return clean
+        raise ValueError('ODIN_FUZZ_SCANNER overrides are not allowed')
+    for name in ('ODIN_UI_TOOLS', 'ODIN_FUZZ_REVISION', 'ODIN_FUZZ_BIN', 'ODIN_FUZZ_SCANNER_CACHE',
+                 'ODIN_FUZZ_LLVM_BIN', 'ODIN_FUZZ_LLD_BIN', 'ODIN', 'ODIN_ROOT', 'SDKROOT', 'RAYLIB_LIB_DIR'):
+        if not selected.get(name) or environment.get(name) != selected[name]:
+            raise ValueError(name + ' differs from the locked environment; reenter through tool/dev --profile fuzz')
+    return selected
 
 
 def source_identity(environment=None):
@@ -85,43 +78,34 @@ def main():
     parser.add_argument('--thread-count', type=int, help='compiler threads for prerequisite checks and exploration')
     parser.add_argument('--skip-checks', action='store_true', help='reuse prerequisite check.sh already passed on this tree and toolchain')
     options = parser.parse_args()
-    if os.environ.get('PROJECT_ROOT') != str(ROOT) or not os.environ.get('PROJECT_NIX_ENVIRONMENT'):
-        os.execv(ROOT / 'tool/dev', [str(ROOT / 'tool/dev'), '--profile', 'fuzz', 'python3', '-I', str(Path(__file__).resolve()), *sys.argv[1:]])
+    if os.environ.get('PROJECT_ROOT') != str(ROOT) or not os.environ.get('ODIN_FUZZ_REVISION'):
+        os.execv(ROOT / 'tool/dev', [str(ROOT / 'tool/dev'), '--profile', 'fuzz', 'python3', '-IB', str(Path(__file__).resolve()), *sys.argv[1:]])
     if sys.platform != 'darwin':
         raise ValueError('odin-fuzz requires macOS; the portable check suite remains available')
     if options.budget <= 0:
         raise ValueError('--budget must be positive')
     if options.thread_count is not None and options.thread_count <= 0:
         raise ValueError('--thread-count must be positive')
-    lock = json.loads((ROOT / 'odin-fuzz.lock.json').read_text())
-    if (not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', lock['repository'])
-            or not re.fullmatch(r'[0-9a-f]{40}', lock['revision'])
-            or not re.fullmatch(r'[0-9a-f]{64}', lock['archive_sha256'])):
-        raise ValueError('odin-fuzz lock requires a GitHub repository, full revision and archive SHA-256')
-    manifest = Path(os.environ['PROJECT_NIX_ENVIRONMENT']) / 'share/project-environment.json'
-    variables = json.loads(manifest.read_text())['variables']
-    selection_environment = {'PATH': os.defpath, **{key: os.environ[key] for key in ('HOME', 'TMPDIR') if key in os.environ}}
-    selected_environment = subprocess.check_output([
-        str(ROOT / 'tool/dev'), '--eval', 'packages.aarch64-darwin.fuzz-environment.outPath',
-        '--raw', '--offline', '--option', 'allow-import-from-derivation', 'false',
-    ], cwd=ROOT, env=selection_environment, text=True).strip()
-    environment = locked_fuzz_environment(os.environ, variables, lock, selected_environment)
-    for name in ('ODIN', 'ODIN_FUZZ_BIN', 'ODIN_FUZZ_SCANNER'):
-        if not Path(environment[name]).is_file() or not os.access(environment[name], os.X_OK):
-            raise ValueError(name + ' is unavailable in the locked package; run tool/dev --profile fuzz')
+    # Recreate the locked environment offline, even in an edited or stale shell.
+    inherited = os.environ.copy()
+    providers.verify_pins()
+    providers.base_environment()
+    providers.activate(providers.compiler())
+    providers.fuzz_profile()
+    environment = locked_fuzz_environment(inherited, os.environ.copy())
     odin = environment['ODIN']
     report = subprocess.check_output([odin, 'report'], env=environment, text=True)
-    backend = re.search(r'Backend:\s*LLVM\s+(\d+)', report)
-    if not backend:
-        raise ValueError('cannot determine LLVM backend from odin report')
-    major = backend[1]
+    version = providers.LOCK['odin']['llvm']
+    if not re.search(r'Backend:\s*LLVM\s+' + re.escape(version) + r'\b', report):
+        raise ValueError('Expected Odin backend LLVM ' + version)
     llvm_tools = {}
-    for tool in ['clang', 'llvm-symbolizer', 'dsymutil']:
-        executable = str(Path(environment['PROJECT_NIX_ENVIRONMENT']) / 'bin' / tool)
-        version = subprocess.check_output([executable, '--version'], env=environment, text=True)
-        llvm_tools[tool] = {'path': executable, 'version': version.strip()}
-        if not re.search(r'(?:version|LLVM)\s+' + re.escape(major) + r'\.', version):
-            raise ValueError(f'{tool} must match LLVM {major} from odin report; put that LLVM bin directory on PATH')
+    for tool in ('clang', 'clang++', 'llvm-symbolizer', 'dsymutil', 'llvm-nm', 'ld64.lld'):
+        directory = environment['ODIN_FUZZ_LLD_BIN' if tool == 'ld64.lld' else 'ODIN_FUZZ_LLVM_BIN']
+        executable = str(Path(directory) / tool)
+        identity = subprocess.check_output([executable, '--version'], env=environment, text=True)
+        llvm_tools[tool] = {'path': executable, 'version': identity.strip()}
+        if not re.search(r'Homebrew .*?\b' + re.escape(version) + r'\b', identity):
+            raise ValueError(f'{tool} must match LLVM {version} from odin report')
     libraries = environment['RAYLIB_LIB_DIR']
     if not (Path(libraries) / 'libraylib.620.dylib').is_file():
         raise ValueError('native replay requires the locked raylib 6.2 library')
@@ -131,26 +115,26 @@ def main():
     base = ROOT / '.local/fuzz'
     base.mkdir(parents=True, exist_ok=True)
     run = Path(tempfile.mkdtemp(prefix='campaign-', dir=base))
-    subprocess.run([str(ROOT / 'tool/retain-nix-environment'), str(run / 'nix-environment')], check=True)
     metadata = {
-        'tool': lock, 'odin_report': report, 'compiler_sha256': digest(odin), 'llvm_tools': llvm_tools, 'native_library_directory': libraries,
+        'tool': providers.FUZZ, 'odin_report': report, 'compiler_sha256': digest(odin), 'llvm_tools': llvm_tools, 'native_library_directory': libraries,
         'source': source_identity(environment), 'configuration_sha256': digest(ROOT / 'odin-fuzz.json'),
         'seed': options.seed, 'budget': options.budget, 'thread_count': options.thread_count,
         'prerequisites': 'caller-verified' if options.skip_checks else 'passed',
     }
-    metadata.update(stage='bootstrap', verified=False, nix_environment=environment['PROJECT_NIX_ENVIRONMENT'])
+    metadata.update(stage='bootstrap', verified=False, compiler=odin, sdk=environment['SDKROOT'],
+                    scanner_cache=environment['ODIN_FUZZ_SCANNER_CACHE'], native_pins=providers.LOCK['odin'])
     print('Fuzz reports and replay artifacts: ' + str(run), flush=True)
     try:
-        command = [environment['ODIN_FUZZ_BIN']]
+        command = [sys.executable, '-IB', environment['ODIN_FUZZ_BIN']]
+        thread_arguments = [] if options.thread_count is None else ['--thread-count', str(options.thread_count)]
         metadata['stage'] = 'doctor'
         with (run / 'doctor.log').open('w') as log:
             subprocess.run(command + ['doctor'], cwd=ROOT, env=environment, check=True, stdout=log, stderr=subprocess.STDOUT)
         metadata['stage'] = 'discovery'
         with (run / 'scan.log').open('w') as log:
-            subprocess.run(command + ['scan', str(ROOT), '--work-dir', str(run)], cwd=ROOT, env=environment, check=True,
+            subprocess.run(command + ['scan', str(ROOT), '--work-dir', str(run), *thread_arguments], cwd=ROOT, env=environment, check=True,
                            stdout=log, stderr=subprocess.STDOUT)
         metadata['stage'] = 'exploration'
-        thread_arguments = [] if options.thread_count is None else ['--thread-count', str(options.thread_count)]
         with (run / 'explore.log').open('w') as log:
             result = subprocess.run(command + ['explore', str(ROOT), '--work-dir', str(run),
                                     '--corpus-dir', str(base / 'corpus'), '--budget', str(options.budget),

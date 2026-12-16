@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 project=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd -P)
-if [ "${PROJECT_ROOT:-}" != "$project" ] || [ -z "${PROJECT_NIX_ENVIRONMENT:-}" ]; then
+if [ "${PROJECT_ROOT:-}" != "$project" ] || [ -z "${ODIN_UI_TOOLS:-}" ]; then
     exec "$project/tool/dev" "$project/tool/build-example.sh" "$@"
 fi
 cd "$project"
@@ -26,7 +26,7 @@ case "$target" in
             -sUSE_GLFW=3 -sSTACK_SIZE=2097152 -sINITIAL_MEMORY=33554432 \
             -sALLOW_MEMORY_GROWTH=1 -sASSERTIONS=1 -sENVIRONMENT=web \
             --js-library example/showcase/odin-library.js
-        cp "$("$ODIN" root)/core/sys/wasm/js/odin.js" "$work/web/odin.js"
+        cp "$ODIN_ROOT/core/sys/wasm/js/odin.js" "$work/web/odin.js"
         cp example/showcase/index.html "$work/web/index.html"
         cp example/showcase/asset/OFL.txt "$work/web/FONT-LICENSE.txt"
         mkdir -p "$web_output"

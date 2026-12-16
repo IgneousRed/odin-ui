@@ -417,7 +417,7 @@ paragraphs_reject_invalid_sizes_and_wrap_at_fractional_width :: proc(t: ^testing
 	testing.expect_value(t, frame.nodes[paragraph].rect.height, f32(19.6))
 }
 
-// LayoutResolution.BuilderOwnsMeasurement: wrapping is derived, styles remain declarations.
+// See spec/ui-layout.md#builder-owns-measurement: wrapping is derived, styles remain declarations.
 @(test)
 wrapping_preserves_declared_sizing_and_prepares_lines_once :: proc(t: ^testing.T) {
 	frame: imui.UI

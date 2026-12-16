@@ -2,7 +2,7 @@
 set -eu
 # Optional arguments are forwarded directly to each Odin compiler invocation.
 project=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd -P)
-if [ "${PROJECT_ROOT:-}" != "$project" ] || [ -z "${PROJECT_NIX_ENVIRONMENT:-}" ]; then
+if [ "${PROJECT_ROOT:-}" != "$project" ] || [ -z "${ODIN_UI_TOOLS:-}" ]; then
     exec "$project/tool/dev" "$project/tool/check-vendored.sh" "$@"
 fi
 cd "$project"
@@ -21,7 +21,12 @@ work=$(mktemp -d "$root/.work/build/consumer.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/project/src" "$work/project/vendor"
 unzip -q "$archive" -d "$work/project/vendor"
-diff -r "$ODIN_UI_SOURCE" "$work/project/vendor/odin_ui"
+# Independently compare the extracted tree to the real library and documentation.
+mkdir "$work/expected"
+cp -R src/layout src/text src/input src/raylib "$work/expected/"
+cp LICENSE VERSION MIGRATING.md "$work/expected/"
+cp VENDORING.md "$work/expected/README.md"
+diff -r "$work/expected" "$work/project/vendor/odin_ui"
 cp test/consumer/main.odin "$work/project/src/"
 # Run from the consumer root with no library collection flag or repository helper.
 cd "$work/project"

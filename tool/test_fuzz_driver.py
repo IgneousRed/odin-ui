@@ -1,7 +1,9 @@
 """Prevent incomplete/ASan-only campaigns from satisfying the coverage gate."""
 import copy
 import importlib.util
-import json
+import hashlib
+import io
+import tarfile
 import os
 from pathlib import Path
 import tempfile
@@ -15,15 +17,11 @@ spec.loader.exec_module(driver)
 
 class LockedSetupTests(unittest.TestCase):
     def setUp(self):
-        self.lock = {'revision': '1' * 40}
-        self.variables = {
-            'ODIN_FUZZ_BIN': '/nix/store/' + 'a' * 32 + '-odin-fuzz-0.4.0/bin/odin-fuzz',
-            'ODIN_FUZZ_REVISION': self.lock['revision'],
-            'ODIN': '/nix/store/' + 'b' * 32 + '-odin/bin/odin',
-        }
-        self.environment = {**self.variables, 'PROJECT_NIX_ENVIRONMENT': '/nix/store/' + 'c' * 32 + '-environment',
-                            'PATH': '/ambient/tools'}
-        self.selection = self.environment['PROJECT_NIX_ENVIRONMENT']
+        self.variables = {name: '/selected/' + name for name in (
+            'ODIN_UI_TOOLS', 'ODIN_FUZZ_REVISION', 'ODIN_FUZZ_BIN', 'ODIN_FUZZ_SCANNER_CACHE',
+            'ODIN_FUZZ_LLVM_BIN', 'ODIN_FUZZ_LLD_BIN', 'ODIN', 'ODIN_ROOT', 'SDKROOT', 'RAYLIB_LIB_DIR')}
+        self.variables['PATH'] = '/selected/tools'
+        self.environment = {**self.variables, 'PATH': '/ambient/tools'}
 
     def test_direct_driver_bootstraps_only_the_explicit_fuzz_profile(self):
         with patch.dict(os.environ, {}, clear=True), \
@@ -32,64 +30,70 @@ class LockedSetupTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'inert bootstrap'):
                 driver.main()
             self.assertEqual(execute.call_args.args[1],
-                             [str(driver.ROOT / 'tool/dev'), '--profile', 'fuzz', 'python3', '-I',
+                             [str(driver.ROOT / 'tool/dev'), '--profile', 'fuzz', 'python3', '-IB',
                               str(Path(driver.__file__).resolve()), '--budget', '5'])
 
-    def test_selects_packaged_scanner_and_tools_without_executing_them(self):
-        clean = driver.locked_fuzz_environment(self.environment, self.variables, self.lock, self.selection)
-        self.assertEqual(clean['ODIN_FUZZ_BIN'], self.variables['ODIN_FUZZ_BIN'])
-        self.assertEqual(clean['ODIN_FUZZ_SCANNER'],
-                         self.variables['ODIN_FUZZ_BIN'].removesuffix('/bin/odin-fuzz') + '/libexec/odin-fuzz-scan')
+    def test_selects_verified_tools_and_upstream_scanner_cache(self):
+        clean = driver.locked_fuzz_environment(self.environment, self.variables)
+        self.assertEqual(clean, self.variables)
+        self.assertNotIn('ODIN_FUZZ_SCANNER', clean)
         self.assertNotIn('/ambient/tools', clean['PATH'])
 
-    def test_refuses_ambient_tool_compiler_and_scanner_substitutions(self):
-        for changes in [{'ODIN_FUZZ_BIN': '/tmp/inert-tool'}, {'ODIN': '/tmp/inert-compiler'},
-                        {'ODIN_FUZZ_SCANNER': '/tmp/inert-scanner'}]:
-            with self.subTest(changes=changes), self.assertRaises(ValueError):
-                driver.locked_fuzz_environment({**self.environment, **changes}, self.variables, self.lock, self.selection)
+    def test_refuses_stale_selection_and_ambient_tools(self):
+        for key in (*self.variables, 'ODIN_FUZZ_SCANNER'):
+            if key == 'PATH':
+                continue
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, key):
+                driver.locked_fuzz_environment({**self.environment, key: '/tmp/inert'}, self.variables)
+        for value in ('', 'odin-fuzz', '/tmp/legacy/odin-fuzz'):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'ODIN_FUZZ_BIN'):
+                driver.locked_fuzz_environment({**self.environment, 'ODIN_FUZZ_BIN': value}, self.variables)
 
-    def test_refuses_stale_environment_after_checkout_pin_changes(self):
-        with self.assertRaisesRegex(ValueError, 'stale fuzz environment'):
-            driver.locked_fuzz_environment(self.environment, self.variables, {'revision': '2' * 40}, self.selection)
-
-    def test_refuses_changed_package_selection_even_when_upstream_revision_matches(self):
-        with self.assertRaisesRegex(ValueError, 'stale dependency selection'):
-            driver.locked_fuzz_environment(self.environment, self.variables, self.lock,
-                                           '/nix/store/' + 'd' * 32 + '-updated-environment')
-
-    def test_missing_or_legacy_local_package_never_falls_back_to_path(self):
-        for value in ['', 'odin-fuzz', '/tmp/legacy/odin-fuzz']:
-            variables = {**self.variables, 'ODIN_FUZZ_BIN': value}
-            with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'no local or PATH fallback'):
-                driver.locked_fuzz_environment({**self.environment, **variables}, variables, self.lock, self.selection)
-
-    def test_main_refuses_substitution_or_missing_package_before_preparation(self):
+    def test_rejects_missing_or_changed_scanner_sources_offline(self):
         with tempfile.TemporaryDirectory(dir='.work') as directory:
-            root = Path(directory).resolve()
-            share = root / 'environment/share'
-            share.mkdir(parents=True)
-            compiler = root / 'inert-compiler'
-            compiler.write_text('#!/bin/sh\nexit 99\n')
-            compiler.chmod(0o755)
-            variables = {**self.variables, 'ODIN': str(compiler)}
-            (share / 'project-environment.json').write_text(json.dumps({'variables': variables}))
-            (root / 'odin-fuzz.lock.json').write_text(json.dumps({**self.lock, 'repository': 'IgneousRed/odin-fuzz',
-                                                               'archive_sha256': '3' * 64}))
-            for overrides, message in [({'ODIN_FUZZ_SCANNER': '/tmp/inert-scanner'}, 'ODIN_FUZZ_SCANNER'),
-                                       ({}, 'ODIN_FUZZ_BIN is unavailable')]:
-                environment = {**self.environment, **variables, 'PROJECT_ROOT': str(root),
-                               'PROJECT_NIX_ENVIRONMENT': str(share.parent), **overrides}
-                with self.subTest(overrides=overrides), patch.object(driver, 'ROOT', root), \
-                        patch.dict(os.environ, environment, clear=True), \
-                        patch.object(driver.sys, 'argv', ['run-odin-fuzz.py']), patch.object(driver.sys, 'platform', 'darwin'), \
-                        patch.object(driver.subprocess, 'run') as run, \
-                        patch.object(driver.subprocess, 'check_output', return_value=str(share.parent)) as output:
-                    with self.assertRaisesRegex(ValueError, message):
-                        driver.main()
-                    run.assert_not_called()
-                    output.assert_called_once()
-                    self.assertEqual(output.call_args.args[0][1:3],
-                                     ['--eval', 'packages.aarch64-darwin.fuzz-environment.outPath'])
+            vendor = Path(directory)
+            package = vendor / 'package'
+            (package / 'src').mkdir(parents=True)
+            archive = vendor / 'archive'
+            archive.mkdir()
+            data = io.BytesIO()
+            with tarfile.open(fileobj=data, mode='w') as output:
+                for name in ('odin-fuzz', 'src/main.odin'):
+                    member = tarfile.TarInfo('release/' + name)
+                    member.size = 4
+                    output.addfile(member, io.BytesIO(b'test'))
+                    (package / name).write_bytes(b'test')
+            pin = {'hash': hashlib.sha256(data.getvalue()).hexdigest()}
+            cached = archive / pin['hash']
+            cached.write_bytes(data.getvalue())
+            with patch.object(driver.providers, 'VENDOR', vendor):
+                verify = driver.providers.verify_fuzz_source
+                verify(package, pin)
+                original = package / 'src/main.odin'
+                original.write_bytes(b'changed')
+                with self.assertRaises(ValueError):
+                    verify(package, pin)
+                original.unlink()
+                with self.assertRaises(ValueError):
+                    verify(package, pin)
+                original.symlink_to('../odin-fuzz')
+                with self.assertRaises(ValueError):
+                    verify(package, pin)
+                original.unlink()
+                original.write_bytes(b'test')
+                cached.write_bytes(b'truncated')
+                with self.assertRaises(ValueError):
+                    verify(package, pin)
+
+    def test_main_rejects_substitution_before_running_driver(self):
+        with patch.dict(os.environ, {**self.environment, 'PROJECT_ROOT': str(driver.ROOT),
+                                     'ODIN_FUZZ_SCANNER': '/tmp/inert'}, clear=True), \
+                patch.object(driver.sys, 'argv', ['run-odin-fuzz.py']), patch.object(driver.sys, 'platform', 'darwin'), \
+                patch.object(driver.providers, 'compiler'), patch.object(driver.providers, 'activate'), \
+                patch.object(driver.providers, 'fuzz_profile'), patch.object(driver.subprocess, 'run') as run:
+            with self.assertRaisesRegex(ValueError, 'ODIN_FUZZ_SCANNER'):
+                driver.main()
+            run.assert_not_called()
 
 
 class CoverageGateTests(unittest.TestCase):

@@ -5,16 +5,20 @@ rendering and platform effects belong in adapters. README.md defines the API and
 ownership contracts. Do not narrow public APIs using repository-local lint evidence.
 This library owns no persistent application state; example state is disposable.
 
-Use `./tool/dev` for the locked Nix environment. After code changes run
-`./tool/check.sh` (compiler gates first, then every pinned shared linter rule).
-Before commits run `./tool/precommit`, including shared publication/update checks.
-Update the linter source and root lock together using README.md's upgrade process.
-The two launcher bootstrap files in tool/ are the approved first-party source-copy
-exception; synchronize them from the exact nix-deps revision recorded in the lock.
+Run `./tool/dev setup` for the locked project tools. Select affected checks with
+`./tool/check.sh --only GROUP...` as described in README.md. For Odin changes, include
+affected callers and targets in one run before all pinned lint rules.
+Before committing, review the diff and run `./tool/precommit` (or its Git hook)
+for staged publication and pin validation. Run `./tool/check-deps` only
+for dependency changes, requested maintenance or release preparation.
+Update the linter revision, version and source digest together in odin-lint.lock.json.
 
-Public destination: IgneousRed/odin-ui. Private companion: IgneousRed/odin-ui-private.
+Publish only to IgneousRed/odin-ui and the separately configured approved
+companion remote, each at its own visibility.
 Every main push requires a new stable GitHub release for that exact commit,
 explicitly latest, with the verified source-copy ZIP and checksum attached.
+Run `./tool/precommit --release` for the full matrix and update report, then
+check publication of the committed revision before pushing.
 Do not retain duplicate release archives after download verification.
 
 Only actual fuzzer finding triage/reproduction/remediation requires Gemini 4 Neon.

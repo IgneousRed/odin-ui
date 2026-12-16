@@ -1,9 +1,6 @@
 #!/bin/sh
 set -eu
 project=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd -P)
-if [ "${PROJECT_ROOT:-}" != "$project" ] || [ -z "${PROJECT_NIX_ENVIRONMENT:-}" ]; then
-    exec "$project/tool/dev" "$project/tool/package.sh" "$@"
-fi
 cd "$project"
 root=$PWD
 version=$(head -n 1 VERSION)
@@ -17,18 +14,11 @@ mkdir -p .work/package
 work=$(mktemp -d "$root/.work/package/stage.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/odin_ui"
-# Share the launcher's explicit file list. Local files beside sources are not release inputs.
-while IFS= read -r path || [ -n "$path" ]; do
-    case "$path" in
-        src/*/../*|src/../*) echo "Invalid library source path: $path" >&2; exit 2 ;;
-        src/*.odin)
-            [ -f "$path" ] || { echo "Missing library source: $path" >&2; exit 2; }
-            relative=${path#src/}
-            mkdir -p "$work/odin_ui/${relative%/*}"
-            cp "$path" "$work/odin_ui/$relative"
-            ;;
-    esac
-done < nix/source-files
+# Only ship the four public packages, never local files beside them.
+for package in layout text input raylib; do
+    mkdir "$work/odin_ui/$package"
+    cp "src/$package/$package.odin" "$work/odin_ui/$package/"
+done
 cp LICENSE VERSION MIGRATING.md "$work/odin_ui/"
 cp VENDORING.md "$work/odin_ui/README.md"
 filename="odin_ui-v$version.zip"

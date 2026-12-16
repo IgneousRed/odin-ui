@@ -1,9 +1,19 @@
 # Changelog
 
+## 0.2.20
+
+1. Provision Odin dev-2026-12, odin-lint 0.9.0 and Node 26.15.0 LTS
+   from verified public inputs. Build Odin with LLVM 23.1.7 on Apple Silicon. Retain inputs for
+   offline builds and separate optional web and standalone odin-fuzz 0.8.1 setup.
+2. Document the layout contract in Markdown and select checks by impact.
+   Keep the full release matrix and standalone publication checks.
+
+Library sources and public APIs are unchanged from 0.2.19.
+
 ## 0.2.19
 
-1. Adopt nix-deps 0.3.1 with LLVM 23.1.7 and the corrected SQLite build on
-   Apple Silicon. Keep the shared nixpkgs catalog and launcher pins.
+1. Adopt the shared toolchain 0.3.1 with LLVM 23.1.7 and the corrected SQLite build on
+   Apple Silicon. Keep the shared catalog and launcher pins.
 2. Rebuild Emscripten 7.0.5 and web Raylib 6.2 with the shared Python 3.15.2
    environment, preserving the SDK's LLVM 24 and WebGL ES 2 configuration.
 
@@ -11,10 +21,9 @@ Library sources and public APIs are unchanged from 0.2.18.
 
 ## 0.2.18
 
-1. Update the shared dependency and publication checks to nix-deps 0.2.3.
+1. Update the shared dependency and publication checks to the shared toolchain 0.2.3.
    Keep the 0.2.2 launcher and the coordinated native toolchain.
-2. Update odin-lint to 0.8.2 and Allium to 3.10.0. Declare the layout contract
-   types explicitly for the stricter specification checks.
+2. Update odin-lint to 0.8.2 and declare the layout contract types explicitly.
 3. Pin Emscripten 7.0.5 and Playwright 1.66.0 with their matching SDK and
    browser archives. Keep the WebGL ES 2 raylib 6.2 build.
 
@@ -25,21 +34,21 @@ The four library packages and public APIs are unchanged from 0.2.17.
 1. Prevent fully clipped controls from taking clicks at scroll boundaries.
 2. Avoid duplicate line measurements during wrapping and reuse measured widths
    and prepared codepoints in the raylib adapter. Public APIs are unchanged.
-3. Share the explicit library file list between Nix and source-copy ZIPs and
+3. Share the explicit library file list between development and source-copy ZIPs and
    check that both packages contain identical files.
-4. Adopt the nix-deps 0.2.2 launcher so live development environments survive
+4. Adopt the shared 0.2.2 launcher so live development environments survive
    scratch cleanup. The compiler and runtime dependency pins are unchanged.
 
 ## 0.2.16
 
-1. Pin nix-deps 0.2.1, odin-lint 0.8.1 and optional odin-fuzz 0.7.1.
+1. Pin the shared toolchain 0.2.1, odin-lint 0.8.1 and optional odin-fuzz 0.7.1.
 2. Keep launcher bytes, compiler/SDK selections and all library source unchanged.
 3. Perform the requested lightweight dependency/publication checks and release
    asset verification; do not rerun native/Wasm/browser/fuzz suites.
 
 ## 0.2.15
 
-1. Adopt nix-deps 0.2.0, odin-lint 0.8.0 and optional odin-fuzz 0.7.0.
+1. Adopt the shared toolchain 0.2.0, odin-lint 0.8.0 and optional odin-fuzz 0.7.0.
 2. Share publication and dependency commands; synchronize the tool/ bootstrap.
 3. Use singular source folders and public portable project maintenance guidance.
 4. Keep library source APIs and runtime behavior unchanged.
@@ -56,9 +65,9 @@ Public APIs, dependency pins, intrinsic control sizes and hit regions are unchan
 
 ## 0.2.13
 
-- Share the published `nix-deps` 0.1.1 toolchain and its exact catalog, with
+- Share the published 0.1.1 toolchain and its exact catalog, with
   binary-cached Git and pinned launcher provenance instead of duplicate recipes.
-- Upgrade the shared Odin linter to 0.7.8 and optional Nix-native fuzzer to 0.6.0.
+- Upgrade the shared Odin linter to 0.7.8 and optional fuzzer to 0.6.0.
 - Enter the locked shell with `tool/dev`; preserve private-input filtering and
   live command roots after an interrupted launcher. Keep offline launcher drift
   and consumer capture-retention checks while sharing common launcher tests.
@@ -83,16 +92,16 @@ Public APIs, dependency pins, intrinsic control sizes and hit regions are unchan
 2. Update the coupled Emscripten SDK to 7.0.1 and Playwright to 1.65.1 with its
    matching Chromium bundles; retain the shipped WebKit and FFmpeg revisions.
 3. Keep dependency reports complete after truncated HTTP responses, reject
-   symlinked parent components before staging declared Nix inputs while retaining
+   symlinked parent components before staging declared build inputs while retaining
    intentional project-root aliases and regular nested paths with spaces, and
-   honor `NIX_BUILD_CORES` in the `odin-fuzz` Nix build recipe.
+   respect compiler concurrency in the exploration tool build.
 4. Library sources, public APIs and runtime behavior are unchanged.
 
 ## 0.2.10
 
 1. Publish a fresh source snapshot without previous Git ancestry or release tags.
    Keep instruction files private and exclude them from public inputs/exports.
-2. Adopt pinned Odin linter 0.7.7 and Nix-native odin-fuzz 0.4.0; remove the
+2. Adopt pinned Odin linter 0.7.7 and odin-fuzz 0.4.0; remove the
    obsolete compatibility patch while retaining lazy tools and coverage gates.
 3. Library sources, APIs and runtime behavior are unchanged from 0.2.6.
 
@@ -119,7 +128,7 @@ Public APIs, dependency pins, intrinsic control sizes and hit regions are unchan
 
 ## 0.2.7
 
-1. Supply locked Nix development tools with shared immutable compiler, linter,
+1. Supply locked development tools with shared immutable compiler, linter,
    SDK and browser packages. Darwin uses LLVM 23 and rebuilt Python 3.15; preserve
    Linux and Emscripten compatibility boundaries. Keep optional fuzz tooling lazy.
 2. Keep public sources independent of private research notes and local data.
@@ -294,7 +303,7 @@ minor releases before 1.0.
 - Desktop and WebAssembly showcase hosts.
 - Source-copy installation with a small release archive and update instructions.
 - MIT license for the library; the showcase font retains its SIL Open Font License.
-- Allium contract checks, headless tests, native/Wasm type checks, and a consumer
+- Layout contract checks, headless tests, native/Wasm type checks, and a consumer
   build from the actual release archive.
 
 Native iOS integration, grapheme-cluster editing, shaping, clipboard I/O and IME

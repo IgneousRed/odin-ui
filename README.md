@@ -41,7 +41,7 @@ Build normally with `odin build src`. You can instead use
 `odin build src -collection:odin_ui=vendor/odin_ui`. Both forms use the same
 copied sources. The package table above uses collection notation for brevity.
 
-Version `0.2.19` is an early release; the API may change before 1.0. Read the
+Version `0.2.20` is an early release; the API may change before 1.0. Read the
 [changelog](CHANGELOG.md) before updating your copy.
 
 ## Import and ownership
@@ -194,87 +194,89 @@ this extraction; it requires its own raylib host and target validation.
 
 ## Checks and showcase
 
-Install [Nix](https://nixos.org/download/) once. On macOS, also install Xcode
-Command Line Tools for system SDKs; exploration requires macOS ARM64. The locked
-Darwin development environment requires macOS 26 or later. The x86-64 Linux
-recipe is pinned, but native Linux setup and execution remain unverified. This
-nixpkgs revision does not support Intel macOS.
+Use Apple Silicon with the Xcode Command Line Tools and macOS 27.2 SDK
+(`xcode-select --install`). Install Homebrew LLVM and LLD 23.1.7 and Python
+3.11+ (`brew install llvm lld python`). Git, curl, tar with xz support,
+Make, zip and unzip can come from the OS. On x86-64 Linux install Python
+3.11+, the same utilities, Clang, libc development
+headers, X11 and OpenGL development packages and Chromium for browser tests.
+Linux setup and runtime remain unverified.
 
-Run `./tool/dev` to enter the locked development shell, or
-`./tool/dev COMMAND` to run one command. Darwin native recipes come from the
-exact `nix-deps` input in `flake.lock`; no sibling checkout is needed.
-
-From a checkout or extracted repository source archive, run:
+From a fresh clone or extracted repository archive:
 
 ```sh
-./tool/dev odin report       # obtain the locked development environment
-./tool/check.sh
+./tool/dev setup
+./tool/check.sh --only native
 ./tool/build-example.sh desktop
 ./tool/dev ./.work/build/showcase
 ```
 
-The entrypoints bootstrap through `tool/dev`; no sibling checkout, existing
-cache, Homebrew installation or personal skill is required. Nix verifies fixed
-source hashes and shares immutable compatible tools through its store. Source
-staging includes only declared inputs in `nix/source-files`, keeping `.work/`
-and generated outputs out of the environment. The launcher retains the selected
-closure for each command and keeps the last environment rooted in `.local/nix/`
-so clearing disposable scratch cannot remove live roots.
-Build outputs and disposable working state stay outside the store.
+Setup downloads only selected public inputs, verifies their hashes before
+extraction, checks the compiler revision and builds the pinned linter. Pass
+`--thread-count N` to setup to limit compiler concurrency. No credentials,
+existing cache or other checkout is needed. Run `./tool/dev COMMAND` to use
+the selected environment or `./tool/dev` for a shell. Ordinary builds never
+download tools. Re-run setup after changing pins.
 
-### Maintain the vendored launcher
+On macOS, [tool/odin-path](tool/odin-path) builds Odin from its public source
+and checks the entire compiler and library tree. It retains the source and
+toolchain under `~/.local/share/dev-pool/odin/` for reuse across checkouts.
+Leave this tree unmodified; normal commands use the bootstrap offline.
+Keep `.local/vendor/` for the other installed providers and verified
+download archives keyed by digest. Clean builds in `.work/build/` and
+`.work/package/` independently. Use `./tool/dev setup --offline` with the same
+options to prepare from retained inputs only. Network access is separate for
+the update report and publication. Do not remove tools used by active builds
+or retained captures.
 
-`tool/dev` and `tool/environment-exec.py` are unchanged copies from
-the shared `nix-deps` launcher (`nix-project-dev` in the lock).
-`nix-project-dev.lock.json` records their reviewed source
-revision and hashes. `./tool/dev python3 -B tool/test-dev.py` checks their
-bytes and executable modes offline and verifies this consumer's capture-root
-retention helper. Common launcher behavior is tested in the owner at the locked
-revision. Activation never reads the lock or needs the owner checkout.
+| Provider | Selection |
+| --- | --- |
+| Odin | dev-2026-12 (709b1cf). macOS uses Homebrew LLVM 23.1.7; Linux uses the official x86-64 distribution. |
+| raylib | 6.2 bindings and native libraries from Odin. The web archive is built separately from raylib 6.2 source. |
+| Node.js | Official 26.15.0 LTS binaries for the existing SDK and browser pins. |
+| Odin linter | 0.9.0 from the [locked source](odin-lint.lock.json). |
+| Optional web tools | Emscripten 7.0.5 with its own LLVM 24 and Binaryen. On macOS Playwright 1.66.0, Chromium, WebKit and FFmpeg. |
 
-From a maintainer's reviewed `nix-deps` checkout, prepare an update with
-`./tool/sync update CONSUMER_ROOT --revision FULL_COMMIT_ID --output NEW_REVIEW_WORKTREE`.
-Review and check that separate worktree, then commit and integrate it normally;
-do not edit the two vendored runtime files independently. Repository source
-exports include the lock; the library-only source-copy ZIP needs no launcher.
+[Platform archives and hashes](tool/native.lock.json) are selected by host.
+Do not substitute the prebuilt macOS compiler: its LLVM runtime differs
+from the one required for instrumentation. See
+[exploration prerequisites](doc/fuzzing.md) for that boundary.
 
-For metadata without realizing tools, use the same staged launcher:
-`./tool/dev --eval packages.aarch64-darwin.dev-environment.drvPath --raw --option allow-import-from-derivation false`.
-Avoid direct path-based flake evaluation of a populated workspace; it also
-copies ignored working data into the store.
+### Choose checks by impact
 
-| Tool | Locked version / identity | Declaration |
-| --- | --- | --- |
-| Shared toolchain | `nix-deps` `0.3.1`, `6033280e46530337ea0b4725a3a6ab3d351e15b2` | `flake.lock` |
-| Launcher | `nix-deps` `0.2.2`, `5b1defa9199847b8129fa2740e82805cd59eab93` | `nix-project-dev.lock.json` |
-| nixpkgs | `9de57ddbd4f8f6001f08020a2db0187e2e499888` | `flake.lock` |
-| Odin | `dev-2026-11a`, exact source `9a6991685ddf663956d9836602eb421e141fc443`; Darwin LLVM 23.1.7 | `nix-deps` |
-| Shared Odin linter | `0.8.2`, `3e386604f6f1f2d24fd6b5122ada7e5a31cbb6bb` | `odin-lint.lock.json`, `nix/odin-lint-source.nix` |
-| Allium CLI | `3.10.0`, language version 3 | `nix/allium.nix` |
-| Native and web raylib | `6.2`, static web OpenGL ES 2 | `nix-deps`, `nix/web-raylib.nix` |
-| Emscripten | `7.0.5`, matching upstream LLVM 24 and Binaryen | `nix/emscripten-sources.json` |
-| Node.js / Python | Node 26.13.1; Darwin Python 3.15.2 rebuilt with LLVM 23.1.7 | `flake.nix`, `nix-deps` and `flake.lock` |
-| Darwin browser tools | Playwright `1.66.0`, matching Chromium and native WebKit | `nix/playwright-sources.json` |
+Inspect documentation-only changes and their links. For code changes, include
+the affected modules, callers and targets in one invocation. For example:
 
-The Odin and Emscripten LLVM versions serve different compilers: Darwin LLVM 23
-matches Odin's backend and native toolchain; Linux retains LLVM 22. LLVM 24 belongs
-to the exact Emscripten 7 SDK and remains coupled to it. Its frontend uses the
-selected Python; its internal compiler binaries are preserved.
-Linux's linked smoke check uses the Chromium from the shared nixpkgs pin.
+```sh
+./tool/check.sh --only tooling
+./tool/check.sh --only text raylib draw
+./tool/check.sh --only native wasm replay
+```
 
-Run the complete check suite locally with `./tool/check.sh`. The default
-suite type-checks Wasm and runs headless native tests; `./script/check-web.sh`
-separately links and runs the browser showcase. The locked Nix environment
-passed the full local suite and linked Chromium regression check on macOS ARM64
-with Emscripten 7.0.5 and raylib 6.2. Native WebKit startup also passed. Checkout
-and source-archive setup use the same declared-input allowlist and pinned tool
-definitions. No private records are required for setup or verification.
-Library consumers can copy plain sources using [VENDORING.md](VENDORING.md);
-Nix is a developer prerequisite for this repository, not a library runtime.
+| Group | Coverage |
+| --- | --- |
+| `tooling` | Shell syntax, web toolchain, driver and launcher fixtures, Node host checks. No Odin or lint. |
+| `layout`, `text`, `input`, `raylib` | Native package check and tests for each named module. |
+| `native` | Native showcase checks and failure-policy example execution and vetting. |
+| `wasm` | Portable packages, showcase (normal and smoke defines) and failure-policy Wasm checks. |
+| `draw` | Serial raylib drawing captures. |
+| `replay` | Both native replay builds, seeds, vetting and replay fixtures. |
+| `consumer` | Source-copy ZIP, checksum, source comparison and separate native/Wasm consumer. |
 
-Checks validate shell-script syntax and the shared Allium specification, and run
-portable tests and raylib geometry/text tests without opening a window, plus native
-and Wasm showcase type checks. Maintained drawing-capture cases exercise caret
+Put Odin flags after the group names. Every selection involving Odin runs all
+pinned lint rules once, only after the selected compiler gates pass. For one
+tool fixture, run it directly, e.g. `./tool/dev python3 -B tool/test-dev.py`.
+Reuse passing results while the relevant inputs and environment match.
+
+Without `--only`, `./tool/check.sh` runs the full matrix. Use it for broad
+changes, explicit full verification and releases. The full matrix
+type-checks Wasm and runs headless native tests; `./script/check-web.sh`
+separately links and runs the browser showcase. Consumers can instead
+[copy plain sources](VENDORING.md) without any of the development helpers.
+
+Checks validate shell-script syntax, run portable tests and raylib geometry/text
+tests without opening a window, and type-check the native and Wasm showcase.
+Maintained drawing-capture cases exercise caret
 visibility, UTF-8 and multiline selections, narrow fields and ordinary button
 centering against real raylib measurements. The capture package runs serially
 because raylib line spacing is process-global; macOS interposes shared-library
@@ -284,39 +286,32 @@ handling and Odin import forwarding using the locked Node executable. The
 standard suite also checks the smoke-build define
 with the same compiler vetting as the normal showcase.
 Compiler gates follow the [compiler vetting policy](#compiler-vetting-policy).
-Run `./tool/check.sh` after editing code: every applicable Odin compiler check
-must pass before all GitHub-pinned shared linter rules run. Setup or analysis
-failure is not a pass.
-Named regression cases reference the specification's lifecycle, ownership and
-measurement invariants; the specification check itself does not execute the Odin
-implementation. Checks also package the actual release ZIP, verify its checksum,
-extract it into a separate consumer project, run a headless native program and
-check the Wasm target using only the copied packages and ordinary Odin commands.
+Regression tests cover frame lifecycle, ownership and text measurement as
+defined in the [layout contract](spec/ui-layout.md). Checks also package the
+actual release ZIP, verify its checksum, extract it into a separate consumer
+project, run a headless native program and check the Wasm target using only
+the copied packages and ordinary Odin commands.
 Consumer projects validate their own code and application integration; they do
 not invoke this repository’s check suite.
 
 ### Disposable input exploration
 
-For optional macOS coverage-guided exploration, use the separate
-`tool/dev --profile fuzz` environment; see [fuzzing](doc/fuzzing.md).
-The ordinary development environment does not realize or retain the fuzzer.
+For optional macOS coverage-guided exploration, run `./tool/dev setup --fuzz`
+and use the separate `tool/dev --profile fuzz` environment; see
+[fuzzing](doc/fuzzing.md). Ordinary setup does not download the fuzzer.
 The pinned driver checks prerequisites, then runs headless showcase and
 failure-policy event streams through the same example/library paths. Replay
 seeds run in the normal suite; consumers need no fuzz tool.
 
 ### Shared Odin linting
 
-[`odin-lint.lock.json`](odin-lint.lock.json) and
-[`nix/odin-lint-source.nix`](nix/odin-lint-source.nix) pin the public
-[`IgneousRed/odin-lint`](https://github.com/IgneousRed/odin-lint) source at
-`3e386604f6f1f2d24fd6b5122ada7e5a31cbb6bb` (`0.8.2`). The canonical
-[`nix/odin-lint.nix`](nix/odin-lint.nix) builds it with the locked compiler and
-stamps that revision into the executable. Update metadata follows published
-`main` revisions; the fixed `v0.8.2` tag does not move with later compatible
-commits. Environment evaluation rejects a mismatched source/lock pair. No Python/Git runner, mutable linter cache, GitHub
-login or token is needed at runtime.
+[`odin-lint.lock.json`](odin-lint.lock.json) pins the public
+[odin-lint](https://github.com/IgneousRed/odin-lint) source at
+`4b21678bc0c414f544dd4db9e0fd41f74e8fa732` (0.9.0). Setup checks the
+archive, vets the source, embeds the revision in the executable and verifies
+its reported identity. The update report follows published main revisions.
 
-The check script runs library checks and package tests, native and Wasm showcase
+The full matrix runs library checks and package tests, native and Wasm showcase
 checks (including `RAYLIB_WASM_LIB=env.o`), the failure-policy example and the
 packaged-source consumer before invoking the installed linter:
 
@@ -324,7 +319,8 @@ packaged-source consumer before invoking the installed linter:
 ./tool/dev sh -c '"$ODIN_LINT_BIN" --root . --source-root src --collection odin_ui=src src example test'
 ```
 
-Use `./tool/check.sh` for verification so the compiler precondition is enforced.
+Use the [affected check groups](#choose-checks-by-impact) or the full matrix
+instead of invoking lint alone so the compiler precondition is enforced.
 All active rules are mandatory. Exit `0` means clean, `1` means findings, and
 `2` means setup/usage/analysis failure. A terminated or incomplete analysis is
 never a clean result. The copied-source consumer is compiled separately in
@@ -334,22 +330,20 @@ check; do not treat them as a clean result.
 
 Public APIs can have consumers outside this checkout. Repository-local lint
 alone cannot justify narrowing visibility or interfaces. See the
-[pinned rules and analysis limits](https://github.com/IgneousRed/odin-lint/blob/3e386604f6f1f2d24fd6b5122ada7e5a31cbb6bb/doc/rules.md).
+[pinned rules and analysis limits](https://github.com/IgneousRed/odin-lint/blob/4b21678bc0c414f544dd4db9e0fd41f74e8fa732/doc/rules.md).
 
 To upgrade deliberately:
 
 1. Select a published full commit and review its `README.md`,
    `doc/integration.md` and `doc/rules.md` at that exact revision.
-2. Stage the fixed source declaration and canonical package expression from the
-   integration owner. Update the root lock and source declaration together,
-   preserving the compiler checks, targets, collections and defines. Never
-   replace a source pin merely because a newer recipe is available.
-3. Verify a fresh Nix realization and the binary's `--version`, then run
+2. Change the revision, version and archive SHA-256 together in the lock.
+   Preserve compiler checks, targets, collections and defines.
+3. Run `./tool/dev setup` and `./tool/dev odin-lint --version`, then
    `./tool/check.sh`. Investigate new findings without suppressing rules or
    treating skipped analysis as success. `SIMPLIFY001` remains mandatory; check
    actual bindings and semantic safety before inlining.
-4. Review and commit the lock, recipe and integration changes together. Run the
-   read-only dependency update check before every commit as described below.
+4. Run the read-only update check for this dependency change. Review and
+   commit the lock and integration changes together.
 
 The showcase demonstrates resize, wrapping, buttons, fields, progress and shared
 input handling. It is an example host rather than a replacement application shell.
@@ -363,16 +357,14 @@ Web builds use the locked Emscripten 7 SDK and the canonical static raylib
 archive built with that same SDK:
 
 ```sh
+./tool/dev setup --web
 ./tool/build-example.sh web
 ```
 
-The SDK derivation prepares its sysroot/library cache once, then freezes it.
-Project builds read that store cache without copying the SDK or sysroot into
-`.work/`. A missing cache variant fails explicitly and must be added to the
-canonical derivation with its needed flags. The shared raylib recipe preserves
-`PLATFORM_WEB`, `STATIC`, OpenGL ES 2, and validates a linked Node smoke program.
-Native and web libraries remain separate outputs. There is no host-tool discovery
-or automatic mutable SDK fallback.
+Setup builds the static WebGL ES 2 library with `PLATFORM_WEB` and the
+selected SDK. It runs a Node link probe and prepares the debug link variants
+before freezing the SDK cache. Builds do not silently switch compilers, write
+new system libraries or fall back to a host SDK.
 
 Web compilation and linking finish in a private directory before outputs replace
 files in `.work/build/web/`. The HTML host supplies Odin runtime imports alongside
@@ -384,12 +376,13 @@ disposable; retain necessary replay inputs and local evidence under `.local/`.
 
 ### Linked browser smoke check
 
-The environment supplies the locked Chromium executable. The runner uses
+On macOS, run `./tool/dev setup --web --browser` first. On Linux use
+`./tool/dev setup --web` and the system Chromium executable. The runner uses
 Node's standard library and Chromium's debugging pipe:
 
 ```sh
 ./script/check-web.sh
-# Include the linked check after the compiler/spec/test/linter suite:
+# Include the linked check after the full matrix:
 CHECK_WEB=1 ./tool/check.sh
 ```
 
@@ -401,16 +394,14 @@ UTF-8 editing and narrow-viewport resizing. Errors, missing dependencies and
 timeouts fail the command. Browser, server and scratch files close on completion.
 The linked check remains explicit. It is a headless Chromium runtime check;
 Android/iOS, rasterized visual output and WebKit behavior need separate coverage.
-The shared Darwin browser package also supplies matching Playwright/WebKit to
-consumers that already test those engines; Odin UI does not add another runtime
-suite merely because those artifacts are packaged.
+The optional macOS browser setup also provides `playwright` and WebKit.
+They are not part of the ordinary check matrix.
 
 ## Specification and provenance
 
-`spec/ui-layout.allium` owns the shared layout contract and is checked in this
-repository. Consumer specs define and validate their own application behavior
-and ownership boundaries without importing the library's specification into
-their check sets.
+The [shared layout contract](spec/ui-layout.md) describes how to declare,
+resolve and present a frame, including how to handle failure. Consumers define
+and verify their own application behavior and ownership boundaries.
 
 Original project code is copyright IgneousRed and is available under the
 [MIT license](LICENSE), including commercial use. Keep its copyright and license
@@ -436,12 +427,15 @@ Update `VERSION` (version,
 source and tagged release URL), `VENDORING.md` and `CHANGELOG.md`, then run:
 
 ```sh
-./tool/precommit
+./tool/precommit --release
 ```
 
-List each library source file in `nix/source-files` for both Nix and ZIP packaging.
+Release preparation requires staged publication checks, the dependency update
+report and the full matrix, including setup integrity. It does not accept
+`--only`. Set `CHECK_WEB=1` to include the linked browser smoke check.
+Keep the package list in `tool/package.sh` aligned with the public packages.
 The check builds the source-copy ZIP in `.work/package/`, verifies its checksum,
-compares its contents with the Nix source package and exercises that exact
+compares its contents with the original library and documents and exercises that exact
 archive in a separate native/Wasm consumer. It contains one
 `odin_ui/` folder ready to copy. Packaging prepares and validates a new archive
 privately before replacing the previous ZIP, and produces
@@ -449,8 +443,8 @@ privately before replacing the previous ZIP, and produces
 
 Commit the checked changes on `main`, tag that commit and push only the explicit
 main/release-tag refs. Never mirror-push or push all local refs. The publication
-hook validates the outgoing tips and their ancestry; local recovery is not a
-publication input. Write
+hook checks the tree at HEAD. Review the outgoing commits separately and
+confirm the release tag points to that exact commit. Write
 `.work/package/release-notes.md` with local verification and any limitations. Publish
 with both artifacts and explicitly select latest; a draft can hold the uploads
 until they are complete:
@@ -473,33 +467,19 @@ coordinate pinned consumers, and verify replacements before claiming completion.
 The public `AGENTS.md` contains portable maintenance guidance. Public setup
 and documentation are self-contained; private records are not inputs.
 
-## Shared dependency management
+## Dependency management
 
-`flake.lock` and the fixed recipes in `nix/` select tools. Darwin's canonical
-Git 2.56.1 uses the shared binary-cached catalog package. Its helper Python
-3.14.10 and Perl 5.42.3 are a deliberate cache-reuse exception; the selected
-project Python remains 3.15.2. Native library choices and compatibility holds
-are recorded in
-[the bundle notes](https://github.com/IgneousRed/nix-deps/blob/6033280e46530337ea0b4725a3a6ab3d351e15b2/nix/llvm23/README.md#shared-dependency-selection).
-Node 26.13.1 keeps the existing shared catalog output, rather than realizing the
-native bundle's optional Node override merely to converge support libraries.
-Update locks only as an explicit reviewed change. After cloning, enable the dependency-check hook
-with `git config core.hooksPath .githooks`. Source archives can run the check
-commands directly. Before **every commit**, run:
+Review the staged diff and run `./tool/precommit` before committing. It runs
+the standalone `./tool/check-publication --staged` and validates the pins
+without an update query. Run `./tool/check-publication --revision HEAD`
+before publication. Enable the Git hooks with `git config core.hooksPath .githooks`
+instead of repeating those checks manually.
 
-```sh
-./tool/precommit
-# Read-only update report alone:
-./tool/dev check-deps
-```
-
-`precommit` runs the shared nix-deps publication and read-only flake-input update
-checks before local verification. Run `./tool/dev check-publication --staged`
-before committing and `./tool/dev check-publication --revision HEAD` before
-publication. `./tool/dev check-deps` reports availability, not compatibility;
-network failures are failures, and locks advance only as a reviewed change.
-New retained executable captures under `.local/` use `tool/retain-nix-environment`.
-Rebuildable dependency sources belong in the Nix store or `.local/vendor/`.
+Run `./tool/check-deps` only for dependency changes, requested maintenance
+or required release preparation (included in `--release`). Report updates
+and treat network errors as failures. A new release does not establish
+compatibility. Review the exact source, hashes, supported hosts and affected
+consumers before changing a lock.
 
 ### Compiler vetting policy
 
