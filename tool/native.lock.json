@@ -1,0 +1,94 @@
+{
+  "odin": {
+    "version": "dev-2026-12",
+    "revision": "709b1cf510c95f4890976aae2f57e06e2efde230",
+    "bootstrap_sha256": "6514078c869df3d65d81a6b32422d0859c2a342d733026c0130f6ce7bd56ea78",
+    "llvm": "23.1.7",
+    "lld": "23.1.7",
+    "archives": {
+      "x86_64-linux": {
+        "url": "https://github.com/odin-lang/Odin/releases/download/dev-2026-12/odin-linux-amd64-dev-2026-12.tar.gz",
+        "hash": "ba6a84b22abf05827792352b859a573ddca5c25c7fd1743ca9194609b11fec01"
+      }
+    }
+  },
+  "node": {
+    "version": "26.15.0",
+    "archives": {
+      "aarch64-darwin": {
+        "url": "https://nodejs.org/dist/v26.15.0/node-v26.15.0-darwin-arm64.tar.xz",
+        "hash": "301ba5407ac685098145d542eebcba79937595064d4b65a57a94321821c2cf1f"
+      },
+      "x86_64-linux": {
+        "url": "https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-x64.tar.xz",
+        "hash": "8cca2e7a67e8e7d21ba7929638b18c5ad1c77a3229c1105b687dd1522b7c3fc6"
+      }
+    }
+  },
+  "raylib": {
+    "version": "6.2",
+    "url": "https://codeload.github.com/raysan5/raylib/tar.gz/02566453880e06bec97f5b8160fa6fe1e98397ca",
+    "hash": "46d2b8ab1960480d197d84e6d01620c1d920603c2970169c8964d5e6f7a1085a"
+  },
+  "emscripten": {
+    "version": "7.0.5",
+    "release": "0c579737e35d4ae5609d3984dbda51ac113f7dff",
+    "llvmRevision": "57e4f60633e86b57c995d8415ee79b26f9f30c7c",
+    "binaryenRevision": "9db90750b6795d4bd6bac7ba15054634f5c17ffd",
+    "archives": {
+      "aarch64-darwin": {
+        "url": "https://storage.googleapis.com/webassembly/emscripten-releases-builds/mac/0c579737e35d4ae5609d3984dbda51ac113f7dff/wasm-binaries-arm64.tar.xz",
+        "hash": "sha256-piNG87kmyCEz1v/qnIK3lTLmuibePDqZvGHb63Tj27w="
+      },
+      "x86_64-linux": {
+        "url": "https://storage.googleapis.com/webassembly/emscripten-releases-builds/linux/0c579737e35d4ae5609d3984dbda51ac113f7dff/wasm-binaries.tar.xz",
+        "hash": "sha256-f5BAQC7dqkimc7odQmioOzJxIi/mU019V5+GB+cV69A="
+      }
+    },
+    "licenses": {
+      "llvm": {
+        "url": "https://raw.githubusercontent.com/llvm/llvm-project/57e4f60633e86b57c995d8415ee79b26f9f30c7c/llvm/LICENSE.TXT",
+        "hash": "sha256-jYXBBX10Lll5hcfU5jILAVqROThc/0y64G/8Dr6Jr+4="
+      },
+      "binaryen": {
+        "url": "https://raw.githubusercontent.com/WebAssembly/binaryen/9db90750b6795d4bd6bac7ba15054634f5c17ffd/LICENSE",
+        "hash": "sha256-ZMDQJJHhbs7XSCZEDs0rz3ci03+lhvr0V7JJQpOvv/4="
+      }
+    }
+  },
+  "playwright": {
+    "version": "1.66.0",
+    "chromiumRevision": "1259",
+    "chromiumVersion": "160.0.8195.19",
+    "webkitRevision": "2405",
+    "webkitDarwinRelease": "26",
+    "npm": {
+      "playwright": {
+        "url": "https://registry.npmjs.org/playwright/-/playwright-1.66.0.tgz",
+        "hash": "sha512-GG19jftmeefQi14e+ovv4xQP+ZSZubqV7ZMcszvP27vE9Ke2SX/RlwmToHvq+IWCTZnidHuEWgdG3j8tqgwTfg=="
+      },
+      "core": {
+        "url": "https://registry.npmjs.org/playwright-core/-/playwright-core-1.66.0.tgz",
+        "hash": "sha512-VjAtmvoI0E5oNYeas7l4sVNybr2Q0fW67YLQGdXQgYvG4YV2DivtSDRaKnVuJuRYhqE6lBs/Mbq7B0FELupSjA=="
+      }
+    },
+    "archives": {
+      "chromium": {
+        "url": "https://cdn.playwright.dev/builds/cft/160.0.8195.19/mac-arm64/chrome-mac-arm64.zip",
+        "hash": "sha256-N2kccR4O1FZWMAPAywc1CK2XhbX3mySFwKg8DfmOCgs="
+      },
+      "headless": {
+        "url": "https://cdn.playwright.dev/builds/cft/160.0.8195.19/mac-arm64/chrome-headless-shell-mac-arm64.zip",
+        "hash": "sha256-s9P2eTBRZN4VFBrm1H7ndoSuryffGDheDlEWAeOMo9o="
+      },
+      "webkit": {
+        "url": "https://cdn.playwright.dev/dbazure/download/playwright/builds/webkit/2405/webkit-mac-26-arm64.zip",
+        "hash": "sha256-R8E8NqrIpWKjiK5Syq38+pl09OhoMQx/02QXjKphRcs="
+      },
+      "ffmpeg": {
+        "url": "https://cdn.playwright.dev/dbazure/download/playwright/builds/ffmpeg/1013/ffmpeg-mac-arm64.zip",
+        "hash": "63e48ce8d4a6d9d496383e5ac557b26466e719fa29126bbbd5f5f7016ac9229c"
+      }
+    }
+  }
+}

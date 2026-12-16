@@ -21,7 +21,7 @@ class WebToolchainTests(unittest.TestCase):
         self.archive.write_bytes(b'fixture')
         self.environment = {key: value for key, value in os.environ.items()
                             if not key.startswith(('EM', 'RAYLIB_', 'PROJECT_'))}
-        self.environment.update(PROJECT_ROOT=str(self.root), PROJECT_NIX_ENVIRONMENT=str(self.root),
+        self.environment.update(PROJECT_ROOT=str(self.root), ODIN_UI_TOOLS=str(self.root),
                                 EMCC=str(self.compiler), RAYLIB_WEB_LIB=str(self.archive))
 
     def resolve(self, **overrides):
@@ -32,7 +32,7 @@ class WebToolchainTests(unittest.TestCase):
         self.assertEqual(self.resolve().returncode, 0)
 
     def test_requires_project_environment_without_falling_back_to_host_tools(self):
-        result = self.resolve(PROJECT_NIX_ENVIRONMENT='')
+        result = self.resolve(ODIN_UI_TOOLS='')
         self.assertEqual(result.returncode, 2)
         self.assertIn('tool/dev', result.stderr)
 

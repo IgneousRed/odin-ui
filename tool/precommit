@@ -1,9 +1,13 @@
 #!/bin/sh
 set -eu
-project=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd -P)
-if [ "${PROJECT_ROOT:-}" != "$project" ] || [ -z "${PROJECT_NIX_ENVIRONMENT:-}" ]; then
-    exec "$project/tool/dev" "$project/tool/precommit" "$@"
+cd "$(dirname "$0")/.."
+./tool/check-publication --staged
+./tool/dev --verify
+if [ "$#" -eq 0 ]; then exit 0; fi
+if [ "$1" != --release ] || [ "${2:-}" = --only ]; then
+    echo 'Usage: tool/precommit [--release [Odin flags...]]' >&2
+    exit 2
 fi
-check-publication --staged
-check-deps
-exec "$project/tool/check.sh" "$@"
+shift
+./tool/check-deps
+exec ./tool/check.sh "$@"

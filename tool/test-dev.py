@@ -1,109 +1,73 @@
-#!/usr/bin/env python3
-"""Offline vendored-launcher drift and consumer-owned capture contracts.
-
-Common launcher behavior is tested by nix-project-dev at the locked revision.
-These checks need only this checkout or source archive, not its owner repository.
-"""
+"""Offline checks for native provider selection and integrity."""
 import hashlib
-import json
 import os
 from pathlib import Path
-import re
-import shutil
-import stat
-import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
-ROOT = Path(__file__).resolve().parents[1]
-FILES = ('tool/dev', 'tool/environment-exec.py')
-
-
-def check_launcher(root):
-    lock_path = root / 'nix-project-dev.lock.json'
-    if lock_path.is_symlink() or not lock_path.is_file():
-        raise ValueError('launcher lock must be a regular file')
-    lock = json.loads(lock_path.read_text())
-    if (not isinstance(lock, dict) or set(lock) != {'source', 'version', 'revision', 'sha256'}
-            or lock['source'] != 'nix-project-dev'
-            or not isinstance(lock['version'], str) or not lock['version']
-            or not isinstance(lock['revision'], str)
-            or not re.fullmatch(r'[0-9a-f]{40}|[0-9a-f]{64}', lock['revision'])
-            or not isinstance(lock['sha256'], dict) or set(lock['sha256']) != set(FILES)):
-        raise ValueError('invalid launcher lock')
-    if (root / 'tool').is_symlink():
-        raise ValueError('tool must be a real directory')
-    for name in FILES:
-        path = root / name
-        expected = lock['sha256'][name]
-        if (not isinstance(expected, str) or not re.fullmatch(r'[0-9a-f]{64}', expected)
-                or path.is_symlink() or not path.is_file()
-                or stat.S_IMODE(path.stat().st_mode) != 0o755
-                or hashlib.sha256(path.read_bytes()).hexdigest() != expected):
-            raise ValueError('vendored launcher bytes/mode drift: ' + name)
+import providers
 
 
-class ConsumerLauncherTests(unittest.TestCase):
-    def test_vendored_bytes_and_modes_match_tracked_lock(self):
-        check_launcher(ROOT)
+class ProviderTests(unittest.TestCase):
+    def test_pin_integrity_and_selection(self):
+        providers.verify_pins()
+        changed = dict(providers.LINT, revision='0' * 40)
+        self.assertNotEqual(providers.NATIVE, providers.location(
+            'native', providers.LOCK['odin'], changed))
+        with patch.object(providers, 'BOOTSTRAP', Path('tool/dev')), self.assertRaisesRegex(ValueError, 'odin-path'):
+            providers.verify_pins()
+        with self.assertRaises(ValueError):
+            providers.archive(dict(changed, revision='main'))
+        with self.assertRaises(ValueError):
+            providers.checksum({'hash': 'sha256-AA=='})
 
-    def test_byte_and_mode_drift_are_rejected_offline(self):
-        with tempfile.TemporaryDirectory(prefix='launcher-contract-') as temporary:
-            root = Path(temporary)
-            (root / 'tool').mkdir()
-            shutil.copy2(ROOT / 'nix-project-dev.lock.json', root)
-            for name in FILES:
-                shutil.copy2(ROOT / name, root / name)
-            check_launcher(root)
-            for name in FILES:
-                path = root / name
-                data = path.read_bytes()
-                with self.subTest(name=name, drift='bytes'):
-                    path.write_bytes(data + b'\n# synthetic drift\n')
-                    with self.assertRaisesRegex(ValueError, 'drift'):
-                        check_launcher(root)
-                    path.write_bytes(data)
-                with self.subTest(name=name, drift='mode'):
-                    path.chmod(0o644)
-                    with self.assertRaisesRegex(ValueError, 'drift'):
-                        check_launcher(root)
-                    path.chmod(0o755)
-            check_launcher(root)
+    def test_corrupt_download_cannot_reach_extraction_or_replace_an_install(self):
+        def download(command, *args):
+            self.assertEqual(command, 'curl')
+            args[args.index('-o') + 1].write_bytes(b'truncated')
 
-    def test_new_capture_registers_indirect_root_without_replacing_existing_root(self):
-        with tempfile.TemporaryDirectory(prefix='capture-root-contract-') as temporary:
-            directory = Path(temporary).resolve()
-            environment = directory / 'immutable environment'
-            (environment / 'share').mkdir(parents=True)
-            (environment / 'share/project-environment.json').write_text('{}\n')
-            tools = directory / 'tools'
-            tools.mkdir()
-            arguments = directory / 'arguments'
-            store = tools / 'nix-store'
-            store.write_text('''#!/bin/sh
-set -eu
-printf '%s\\n' "$@" > "$TEST_ROOT_ARGUMENTS"
-ln -s "$5" "$2"
-''')
-            store.chmod(0o755)
-            capture = directory / 'new capture'
-            capture.mkdir()
-            link = capture / 'nix-environment'
-            command = [str(ROOT / 'tool/retain-nix-environment'), str(link)]
-            exported = os.environ | {
-                'HOME': str(directory),
-                'PATH': str(tools) + os.pathsep + os.defpath,
-                'PROJECT_NIX_ENVIRONMENT': str(environment),
-                'TEST_ROOT_ARGUMENTS': str(arguments),
-            }
-            result = subprocess.run(command, env=exported, text=True, capture_output=True, timeout=10)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(link.resolve(), environment)
-            self.assertEqual(arguments.read_text().splitlines(),
-                             ['--add-root', str(link), '--indirect', '--realise', str(environment)])
-            result = subprocess.run(command, env=exported, text=True, capture_output=True, timeout=10)
-            self.assertEqual(result.returncode, 2)
-            self.assertEqual(link.resolve(), environment)
+        with tempfile.TemporaryDirectory(dir='.work') as directory:
+            root = Path(directory)
+            saved = root / 'saved'
+            saved.write_bytes(b'original')
+            pin = dict(providers.archive(providers.LINT), hash=hashlib.sha256(b'complete').hexdigest())
+            with patch.object(providers, 'VENDOR', root), patch.object(providers, 'run', download), \
+                    patch.dict(os.environ, ODIN_UI_OFFLINE='0'), self.assertRaisesRegex(ValueError, 'Checksum'):
+                providers.fetch(pin, saved, unpack=False)
+            self.assertEqual(saved.read_bytes(), b'original')
+
+    def test_offline_reuse_rechecks_bytes_and_never_fetches(self):
+        with tempfile.TemporaryDirectory(dir='.work') as directory, \
+                patch.object(providers, 'VENDOR', Path(directory)), \
+                patch.dict(os.environ, ODIN_UI_OFFLINE='1'), patch.object(providers, 'run') as run:
+            data = b'verified input'
+            pin = dict(providers.archive(providers.LINT), hash=hashlib.sha256(data).hexdigest())
+            path = Path(directory) / 'archive' / pin['hash']
+            path.parent.mkdir()
+            path.write_bytes(data)
+            self.assertEqual(providers.download(pin), path)
+            path.write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError, 'offline input'):
+                providers.download(pin)
+            run.assert_not_called()
+
+    def test_inherited_tool_overrides_are_cleared(self):
+        keys = ('ODIN_ROOT', 'EMCC', 'EM_CONFIG', 'NODE_PATH', 'ODIN_FUZZ_SCANNER', 'CHROMIUM_BIN')
+        with patch.dict(os.environ, dict.fromkeys(keys, 'ambient')):
+            providers.base_environment()
+            self.assertFalse(set(keys).intersection(os.environ))
+
+    def test_darwin_only_explicit_online_setup_can_fetch_odin(self):
+        with patch.object(providers, 'SYSTEM', 'aarch64-darwin'), patch.dict(os.environ), \
+                patch.object(providers.subprocess, 'check_output') as call:
+            for setup, offline in [(False, '0'), (True, '1'), (True, '0')]:
+                os.environ['ODIN_UI_OFFLINE'] = offline
+                call.side_effect = [str(providers.BOOTSTRAP), 'odin version dev-2026-12:709b1cf']
+                providers.compiler(setup=setup)
+                args = call.call_args_list[-2].args[0]
+                self.assertEqual('--offline' in args, not setup or offline == '1')
+                self.assertEqual(os.environ['ODIN_ROOT'], str(providers.BOOTSTRAP.parent))
 
 
 if __name__ == '__main__':

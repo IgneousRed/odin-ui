@@ -160,7 +160,7 @@ resolved_edges_remain_finite :: proc(t: ^testing.T) {
 	}
 }
 
-// LayoutDefinition.BalancedAndBoundedInput and LayoutResolution.ResolutionFailure.
+// See spec/ui-layout.md#balanced-and-bounded-input and #resolution-failure.
 @(test)
 failed_or_unfinished_frames_never_supply_hits :: proc(t: ^testing.T) {
 	frame: Frame
@@ -176,7 +176,7 @@ failed_or_unfinished_frames_never_supply_hits :: proc(t: ^testing.T) {
 	testing.expect_value(t, ui.hit(&frame, {50, 50}), {})
 }
 
-// LayoutDefinition.SingleScreenRepresentation: only begin starts another declaration.
+// See spec/ui-layout.md#single-screen-representation: only begin starts another declaration.
 @(test)
 finalized_frames_are_read_only_until_begin :: proc(t: ^testing.T) {
 	for operation in 0 ..< 4 {

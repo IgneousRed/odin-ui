@@ -1,6 +1,6 @@
 {
   "repository": "IgneousRed/odin-fuzz",
-  "revision": "3dcac262fd40b90ff08cc287472c6eab8d379311",
-  "archive_sha256": "dea6b0d1b426f2ac1f4c9ca7aa96108a78c306c47f83ce3be93c2895257d32eb",
-  "version": "0.7.1"
+  "revision": "c2bd6a8b0625e1b869c5de7d26e681f7a85f04ae",
+  "archive_sha256": "f46442c43d1eb3dcf0804cf6794454cbdc723a80c6e87095c934cb3c962c8d27",
+  "version": "0.8.1"
 }

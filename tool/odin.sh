@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 project=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd -P)
-if [ "${PROJECT_ROOT:-}" != "$project" ] || [ -z "${PROJECT_NIX_ENVIRONMENT:-}" ]; then
+if [ "${PROJECT_ROOT:-}" != "$project" ] || [ -z "${ODIN_UI_TOOLS:-}" ]; then
     exec "$project/tool/dev" "$project/tool/odin.sh" "$@"
 fi
 compiler=${ODIN:?The locked environment must supply ODIN}

@@ -1,5 +1,6 @@
 {
   "repository": "IgneousRed/odin-lint",
-  "revision": "3e386604f6f1f2d24fd6b5122ada7e5a31cbb6bb",
-  "version": "0.8.2"
+  "revision": "4b21678bc0c414f544dd4db9e0fd41f74e8fa732",
+  "version": "0.9.0",
+  "archive_sha256": "5eafb936f8024528af85e8b9e03f341f798fd7167b23e111547b13f54c9353a2"
 }

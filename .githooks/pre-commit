@@ -1,5 +1,4 @@
 #!/bin/sh
 set -eu
 project=$(git rev-parse --show-toplevel)
-"$project/tool/dev" check-publication --staged
-exec "$project/tool/dev" check-deps
+exec "$project/tool/precommit"
