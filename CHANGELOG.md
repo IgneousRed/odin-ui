@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.21
+
+1. Check staged dependency pins, the compiler bootstrap and the showcase font
+   offline before committing. Report Homebrew formula revisions in online checks.
+2. Support explicit local odin-lint and odin-fuzz inputs for development.
+   Release checks still require published pins.
+3. Update LLVM and LLD to 23.1.8 on Apple Silicon, Node to 26.15.1 and
+   Playwright to 1.66.1. Run the linked web smoke test in an isolated
+   Chrome Headless Shell profile.
+
+Library sources and public APIs are unchanged from 0.2.20.
+
 ## 0.2.20
 
 1. Provision Odin dev-2026-12, odin-lint 0.9.0 and Node 26.15.0 LTS

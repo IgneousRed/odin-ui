@@ -1,13 +1,14 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-./tool/check-publication --staged
-./tool/dev --verify
+GIT_NO_LAZY_FETCH=1 ./tool/check-publication --staged
+./tool/check-deps --offline --staged
 if [ "$#" -eq 0 ]; then exit 0; fi
 if [ "$1" != --release ] || [ "${2:-}" = --only ]; then
     echo 'Usage: tool/precommit [--release [Odin flags...]]' >&2
     exit 2
 fi
 shift
+./tool/dev --verify
 ./tool/check-deps
-exec ./tool/check.sh "$@"
+exec ./tool/dev ./tool/check.sh "$@"

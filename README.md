@@ -41,7 +41,7 @@ Build normally with `odin build src`. You can instead use
 `odin build src -collection:odin_ui=vendor/odin_ui`. Both forms use the same
 copied sources. The package table above uses collection notation for brevity.
 
-Version `0.2.20` is an early release; the API may change before 1.0. Read the
+Version `0.2.21` is an early release; the API may change before 1.0. Read the
 [changelog](CHANGELOG.md) before updating your copy.
 
 ## Import and ownership
@@ -195,7 +195,7 @@ this extraction; it requires its own raylib host and target validation.
 ## Checks and showcase
 
 Use Apple Silicon with the Xcode Command Line Tools and macOS 27.2 SDK
-(`xcode-select --install`). Install Homebrew LLVM and LLD 23.1.7 and Python
+(`xcode-select --install`). Install Homebrew LLVM and LLD 23.1.8 and Python
 3.11+ (`brew install llvm lld python`). Git, curl, tar with xz support,
 Make, zip and unzip can come from the OS. On x86-64 Linux install Python
 3.11+, the same utilities, Clang, libc development
@@ -208,8 +208,10 @@ From a fresh clone or extracted repository archive:
 ./tool/dev setup
 ./tool/check.sh --only native
 ./tool/build-example.sh desktop
-./tool/dev ./.work/build/showcase
 ```
+
+The desktop build does not open a window. To try the example interactively,
+run `./tool/dev ./.work/build/showcase` yourself, separately from the checks.
 
 Setup downloads only selected public inputs, verifies their hashes before
 extraction, checks the compiler revision and builds the pinned linter. Pass
@@ -221,26 +223,58 @@ download tools. Re-run setup after changing pins.
 On macOS, [tool/odin-path](tool/odin-path) builds Odin from its public source
 and checks the entire compiler and library tree. It retains the source and
 toolchain in a per-user cache for reuse across checkouts.
-Leave this tree unmodified; normal commands use the bootstrap offline.
-Keep `.local/vendor/` for the other installed providers and verified
+Leave this tree unmodified. Normal commands use the bootstrap offline.
+Keep `.local/vendor/` for the project tools and verified
 download archives keyed by digest. Clean builds in `.work/build/` and
 `.work/package/` independently. Use `./tool/dev setup --offline` with the same
 options to prepare from retained inputs only. Network access is separate for
-the update report and publication. Do not remove tools used by active builds
-or retained captures.
+the update report and publication. Protect active tools and
+[documented replay environments](doc/fuzzing.md#setup-and-run).
 
 | Provider | Selection |
 | --- | --- |
-| Odin | dev-2026-12 (709b1cf). macOS uses Homebrew LLVM 23.1.7; Linux uses the official x86-64 distribution. |
+| Odin | dev-2026-12 (709b1cf). macOS uses Homebrew LLVM 23.1.8; Linux uses the official x86-64 distribution. |
 | raylib | 6.2 bindings and native libraries from Odin. The web archive is built separately from raylib 6.2 source. |
-| Node.js | Official 26.15.0 LTS binaries for the existing SDK and browser pins. |
+| Node.js | Official 26.15.1 LTS binaries for the SDK, host checks and browser runner. |
 | Odin linter | 0.9.0 from the [locked source](odin-lint.lock.json). |
-| Optional web tools | Emscripten 7.0.5 with its own LLVM 24 and Binaryen. On macOS Playwright 1.66.0, Chromium, WebKit and FFmpeg. |
+| Optional web tools | Emscripten 7.0.5 with its own LLVM 24 and Binaryen. On macOS, Chrome Headless Shell 161.0.8219.4. |
 
 [Platform archives and hashes](tool/native.lock.json) are selected by host.
 Do not substitute the prebuilt macOS compiler: its LLVM runtime differs
 from the one required for instrumentation. See
 [exploration prerequisites](doc/fuzzing.md) for that boundary.
+
+### Try local Odin tools
+
+After normal setup, point a command at trusted working trees, including
+uncommitted changes. Paths on the command line start in the invoking directory.
+
+```sh
+./tool/dev --local odin-lint=/path/to/odin-lint ./tool/check.sh --only native
+./tool/dev --local odin-lint=/path/to/odin-lint --local odin-fuzz=/path/to/odin-fuzz \
+    --profile fuzz python3 -IB tool/run-odin-fuzz.py --budget 30
+```
+
+For repeated use, put a JSON object such as
+`{"odin-lint":".local/odin-lint"}` in ignored `.local/deps.json`.
+Relative paths there start at the project root. A leading `--local NAME=PATH`
+overrides that entry. The launcher reports each selection on stderr and
+fails on missing or invalid inputs. Nothing searches for nearby checkouts.
+
+Each invocation fingerprints ordinary Odin sources, version, license and
+the fuzzer's CLI and toolchain files. The locked compiler vets and builds
+changed linters on demand. The fuzz profile checks the compiler revision
+and rechecks its copied sources before use. Local builds, scanner caches and
+fuzz corpora are separate from published ones. Reenter the launcher after
+editing tools.
+
+To seed the normal offline cache instead, pass the exact source archive
+from the lock as the path, for example
+`./tool/dev --local odin-fuzz=/path/to/source.tar.gz setup --offline --fuzz`.
+Its SHA-256 must match even if the cache is warm. No override changes a
+lock. Ordinary commits ignore local selections. Remove overrides and exit
+local shells before `./tool/dev --verify` or `./tool/precommit --release`,
+which require published pins.
 
 ### Choose checks by impact
 
@@ -281,10 +315,11 @@ visibility, UTF-8 and multiline selections, narrow fields and ordinary button
 centering against real raylib measurements. The capture package runs serially
 because raylib line spacing is process-global; macOS interposes shared-library
 drawing calls and Linux wraps the bundled static archive's drawing symbols.
-Node checks execute the actual HTML host's keyboard routing, frame-failure
-handling and Odin import forwarding using the locked Node executable. The
-standard suite also checks the smoke-build define
-with the same compiler vetting as the normal showcase.
+Node checks execute the inline HTML host with in-memory canvas, window and
+GLFW objects. They cover focus requests, resizing, keyboard routing, frame
+failure and Odin imports without sending input to the operating system.
+The standard suite checks the smoke-build define with the same compiler
+vetting as the normal showcase.
 Compiler gates follow the [compiler vetting policy](#compiler-vetting-policy).
 Regression tests cover frame lifecycle, ownership and text measurement as
 defined in the [layout contract](spec/ui-layout.md). Checks also package the
@@ -309,7 +344,8 @@ seeds run in the normal suite; consumers need no fuzz tool.
 [odin-lint](https://github.com/IgneousRed/odin-lint) source at
 `4b21678bc0c414f544dd4db9e0fd41f74e8fa732` (0.9.0). Setup checks the
 archive, vets the source, embeds the revision in the executable and verifies
-its reported identity. The update report follows published main revisions.
+its reported identity. The update report checks the latest stable release
+and the commit its tag resolves to.
 
 The full matrix runs library checks and package tests, native and Wasm showcase
 checks (including `RAYLIB_WASM_LIB=env.o`), the failure-policy example and the
@@ -347,7 +383,7 @@ To upgrade deliberately:
 
 The showcase demonstrates resize, wrapping, buttons, fields, progress and shared
 input handling. It is an example host rather than a replacement application shell.
-For a runtime smoke check, click the counter, press it and release outside to
+For an optional manual smoke check, click the counter, press it and release outside to
 confirm cancellation, edit the field (including backspacing over `é`), and resize
 to a narrow and a wide viewport. In the browser, move focus away from the canvas
 during a press and confirm that releasing does not increment the counter. These
@@ -376,26 +412,41 @@ disposable; retain necessary replay inputs and local evidence under `.local/`.
 
 ### Linked browser smoke check
 
-On macOS, run `./tool/dev setup --web --browser` first. On Linux use
-`./tool/dev setup --web` and the system Chromium executable. The runner uses
-Node's standard library and Chromium's debugging pipe:
+On Apple Silicon macOS, run `./tool/dev setup --web --browser` first, even
+if a previous setup provided full Chrome. This installs only the pinned
+Chrome Headless Shell and a copy of the locked Node runner in the user's
+Application Support directory for this check. Use `--offline`
+to reuse the verified archives. On Linux, use `./tool/dev setup --web`
+and the system Chromium at `/usr/bin/chromium`.
+
+On macOS, the check uses the pinned shell by default. To use a trusted signed
+build instead, set `PROJECT_CHROME_HEADLESS_SHELL` to the absolute path of
+its `chrome-headless-shell` executable. The adjacent `receipt.json` must
+contain a four-part `version` and lowercase SHA-256 digests for `archiveSha256`,
+`sourceSha256` and `signedSha256`. The version may differ from the pin.
+The check rejects linked files and a mismatched executable digest rather than
+launching a different browser. It neither signs software nor requests Full Disk Access.
 
 ```sh
 ./script/check-web.sh
-# Include the linked check after the full matrix:
+# Or include the linked check after the full matrix:
 CHECK_WEB=1 ./tool/check.sh
 ```
 
+The runner copies the linked files to a fresh private temporary directory
+outside the checkout. It uses that directory for the working directory,
+home, temporary files and a new profile. The browser receives files and
+input over a private debugging pipe, without a listening socket, desktop
+automation or access to an existing browser session. Focus changes are
+confined to the test page. Run the shell entry point, not the JS file
+directly; an unsafe launch or missing setup fails the check.
+
 A temporary debug build exports a read-only showcase snapshot for assertions;
-ordinary builds omit it. The runner serves that build on an ephemeral loopback
-port and checks Wasm startup, pointer click/cancellation, Tab/Shift+Tab through
-GLFW, focus loss, held-key release, outside HTML controls and browser defaults,
-UTF-8 editing and narrow-viewport resizing. Errors, missing dependencies and
-timeouts fail the command. Browser, server and scratch files close on completion.
-The linked check remains explicit. It is a headless Chromium runtime check;
-Android/iOS, rasterized visual output and WebKit behavior need separate coverage.
-The optional macOS browser setup also provides `playwright` and WebKit.
-They are not part of the ordinary check matrix.
+ordinary builds omit it. The check covers Wasm startup, pointer click and
+cancellation, Tab/Shift+Tab through GLFW, focus loss, held-key release, outside
+HTML controls and browser defaults, UTF-8 editing and narrow-viewport resizing.
+This explicit headless Chromium check does not cover Android/iOS, rasterized
+visual output or WebKit.
 
 ## Specification and provenance
 
@@ -409,7 +460,8 @@ notice with copied library code. Odin and raylib retain their own licenses and
 are not copied into this repository.
 The showcase embeds Atkinson Hyperlegible Next with its SIL Open Font License
 in `example/showcase/asset/OFL.txt`. Its exact source revision and binary
-checksum are recorded in [the asset manifest](example/showcase/asset/VENDORING.md).
+checksum are recorded in the [native lock](tool/native.lock.json). See the
+[font provenance](example/showcase/asset/VENDORING.md).
 Library consumers continue to supply their own fonts.
 
 ## Checking the source-copy package
@@ -436,18 +488,35 @@ privately before replacing the previous ZIP, and produces
 
 ## Dependency management
 
+Run `./tool/check-deps --offline` from a checkout or source archive to
+validate the locks, compiler bootstrap and showcase font. It needs no setup,
+network or installed toolchain. It reads the same explicit local inputs as
+`tool/dev` without running their code, building tools or populating caches:
+
+```sh
+./tool/check-deps --local odin-lint=/path/to/odin-lint --offline
+```
+
+Local checkout fingerprints cover the working files, including uncommitted
+changes. They are not Git revisions. A local archive must match the lock.
+Omit `--offline` to also compare stable releases. Differences do not establish
+compatibility or change pins. The report compares the locked LLVM and LLD
+versions and formula revisions independently with Homebrew stable, not with
+installed tools. A change to either requires a coordinated Odin rebuild and
+verification of real `llvm_sancov` feedback. A failed lookup fails the check.
+
 Review the staged diff and run `./tool/precommit` before committing. It runs
-the standalone `./tool/check-publication --staged` and validates the pins
-without an update query. Run `./tool/check-publication --revision HEAD`
+`./tool/check-publication --staged` and `./tool/check-deps --offline --staged`
+against the Git index. The staged check skips `.local/deps.json` and inherited
+shell choices and rejects explicit `--local`. Run `./tool/check-publication --revision HEAD`
 before publication. Enable the Git hooks with `git config core.hooksPath .githooks`
 instead of repeating those checks manually. When adding files, update the
 public file list in `tool/check-publication` with the new paths.
 
-Run `./tool/check-deps` only for dependency changes, requested maintenance
-or required release preparation (included in `--release`). Report updates
-and treat network errors as failures. A new release does not establish
-compatibility. Review the exact source, hashes, supported hosts and affected
-consumers before changing a lock.
+Reserve online checks for dependency changes, requested maintenance or
+release preparation (`./tool/precommit --release` includes them). Review the
+exact source, hashes, supported hosts and affected consumers before changing
+a lock.
 
 ### Compiler vetting policy
 

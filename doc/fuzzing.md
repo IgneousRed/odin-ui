@@ -11,8 +11,15 @@ and the system `sandbox-exec`. To install the optional tool and run the examples
 
 ```sh
 ./tool/dev setup --fuzz
-./tool/dev --profile fuzz python3 -IB tool/run-odin-fuzz.py --budget 30 --seed 1 --thread-count 1
+./tool/check.sh -thread-count:1 &&
+    ./tool/dev --profile fuzz python3 -IB tool/run-odin-fuzz.py --skip-checks --budget 30 --seed 1
 ```
+
+For [Odin #7072](https://github.com/odin-lang/Odin/issues/7072), use
+`-thread-count:1` only for vet-enabled Odin invocations, starting with the
+first. Running the checks separately keeps this workaround out of ordinary
+builds, scanner discovery and exploration. Reuse a passing check with
+`--skip-checks` only on the same tree and toolchain.
 
 Setup verifies the [locked odin-fuzz 0.8.1 archive](../odin-fuzz.lock.json)
 and retains it under `.local/vendor/`. Use `setup --offline --fuzz` after
@@ -20,7 +27,7 @@ initial setup. The profile checks the installed CLI and scanner sources
 against the archive. The driver also selects this profile when invoked directly.
 It rejects stale tools, substituted compiler paths and scanner overrides.
 
-Use the verified Odin dev-2026-12 compiler built with Homebrew LLVM 23.1.7,
+Use the verified Odin dev-2026-12 compiler built with Homebrew LLVM 23.1.8,
 matching LLD and the macOS 27.2 SDK. The profile supplies the LLVM and LLD
 directories and a project-local scanner cache. It sets `LIBRARY_PATH` to
 Odin’s bundled macOS raylib directory. The CLI uses this path at link time
@@ -29,22 +36,20 @@ no machine-specific paths. The upstream CLI builds the
 scanner on demand, keyed by compiler and source content. No scanner is needed
 for ordinary checks. Emscripten's separate LLVM 24 SDK is for web linking only.
 
-The driver checks the compiler backend and tool versions, runs `tool/check.sh`,
-then runs `doctor`, discovery and the two headless examples serially. Keep the
-printed run directory under `.local/fuzz/`, including the recorded toolchain,
-source, configuration, seed, budget and outcomes. Retain the corresponding
-compiler, source archives and scanner cache for replay. Subsequent runs reuse
-`.local/fuzz/corpus/`.
+The driver checks the compiler backend and tool versions, runs `tool/check.sh`
+unless already verified, then runs `doctor`, discovery and the two headless
+examples serially. The pinned fuzzer reuses `.local/fuzz/corpus/`.
+To reproduce a run, keep the toolchain and source identities, configuration,
+seed, budget, corpus and results under `.local/fuzz/`. Preserve the exact
+environment while a replay or investigation is pending.
+
 A zero exit alone is insufficient: **each configured replay** must appear in
 `summary.json` with `status=explored`, `coverage_mode=llvm_sancov`, positive
 execution and first-party edge counts, and no findings. ASan-only fallback,
 missing launches and setup failures cannot satisfy the gate. Bounded exploration
 does not establish correctness.
 
-After **`tool/check.sh` has passed on the same tree and toolchain**, pass
-`--skip-checks` to reuse those prerequisite results. All verification runs
-locally; no hosted CI is required. The normal suite runs replay seeds without
-launching exploration.
+The normal suite runs replay seeds locally without launching exploration.
 
 ## Replay boundaries
 
@@ -99,11 +104,3 @@ together, and use only the public standalone interface. Verify
 checks, `doctor`, discovery and real coverage feedback on each configured replay.
 Do not depend on unpublished behavior or inspect actual-finding payloads outside
 the finding workflow.
-
-For the intermittent Odin parser issue, pass
-`-thread-count:1` from the first compiler check with all existing flags; do not use a rewriting wrapper or
-change compiler policy. `tool/check.sh -thread-count:1` forwards that explicit
-argument directly to its compiler invocations, including the copied consumer;
-it does not alter defaults. The driver's optional `--thread-count 1` forwards the
-same per-invocation selection to prerequisite checks, discovery and exploration;
-omitting it preserves their defaults.

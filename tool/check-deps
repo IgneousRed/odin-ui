@@ -1,6 +1,9 @@
-#!/usr/bin/env python3
-"""Report upstream availability anonymously without changing any pins."""
+#!/usr/bin/env -S python3 -IB
+"""Validate project inputs, then optionally report stable upstream releases."""
+import argparse
+import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -8,7 +11,58 @@ import sys
 import urllib.parse
 
 root = Path(__file__).resolve().parent.parent
-pins = json.loads((root / 'tool/native.lock.json').read_text())
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(root / 'tool'))
+import pins
+
+
+def working(name):
+    path = root / name
+    if path.resolve() != path or not path.is_file() or (name == 'tool/odin-path' and not os.access(path, os.X_OK)):
+        raise ValueError('Missing, linked or unusable file: ' + name)
+    return path.read_bytes()
+
+
+def staged(name):
+    # Read index blobs directly, without checkout filters or a partial-clone fetch.
+    def git(*args):
+        return subprocess.check_output(['git', '--no-replace-objects', '-C', root, *args],
+                                       env=dict(os.environ, GIT_NO_LAZY_FETCH='1'))
+
+    entry = git('ls-files', '--stage', '--', name).split()
+    mode = b'100755' if name == 'tool/odin-path' else b'100644'
+    if len(entry) != 4 or entry[0] != mode or entry[2] != b'0':
+        raise ValueError('Missing or invalid staged file: ' + name)
+    return git('cat-file', 'blob', entry[1])
+
+
+def local_inputs(paths, locks):
+    if not paths:
+        return
+    import providers
+    for name, value in paths.items():
+        path = Path(value).resolve(strict=True)
+        if path.is_dir():
+            identity, _ = providers.checkout(name, path)
+            label = f"checkout {identity['version']} payload {identity['revision']}"
+        else:
+            lock = locks[name]
+            if not providers.verified_file(path, *pins.checksum(pins.archive(lock))):
+                raise ValueError('Local archive does not match the published pin: ' + str(path))
+            label = 'archive matches pinned SHA-256 ' + lock['archive_sha256']
+        print(f'{name} local {label} ({path})', flush=True)
+
+
+def font_revision(read, pin):
+    folder = 'example/showcase/asset/'
+    revision = pin['revision']
+    name = 'AtkinsonHyperlegibleNext-SemiBold.ttf'
+    url = f'https://raw.githubusercontent.com/googlefonts/atkinson-hyperlegible-next/{revision}/fonts/ttf/{name}'
+    if not re.fullmatch('[0-9a-f]{40}', revision) or url not in read(folder + 'VENDORING.md').decode():
+        raise ValueError('Missing or inconsistent showcase font source')
+    if hashlib.sha256(read(folder + name)).hexdigest() != pin['sha256']:
+        raise ValueError('Showcase font checksum mismatch')
+    return revision
 
 
 def curl(url, *flags):
@@ -16,64 +70,121 @@ def curl(url, *flags):
                                     '--retry', '2', *flags, url], text=True)
 
 
+def tags(repository, *refs):
+    rows = subprocess.check_output(['git', 'ls-remote', '--tags', f'https://github.com/{repository}.git', *refs],
+                                   env=dict(os.environ, GIT_TERMINAL_PROMPT='0'), timeout=45, text=True)
+    return {ref: sha for sha, ref in (line.split() for line in rows.splitlines())}
+
+
 def release(repository):
-    url = curl(f'https://github.com/{repository}/releases/latest', '-o', '/dev/null', '-w', '%{url_effective}')
-    if '/releases/tag/' not in url:
+    base = f'https://github.com/{repository}/releases/'
+    url = curl(base + 'latest', '-o', '/dev/null', '-w', '%{url_effective}')
+    if not url.startswith(base + 'tag/'):
         raise ValueError('expected a published stable release')
-    return urllib.parse.unquote(url.rsplit('/', 1)[1]).removeprefix('v')
-
-
-def revision(repository, ref='refs/heads/main'):
-    row = subprocess.check_output(['git', 'ls-remote', '--exit-code',
-                                   f'https://github.com/{repository}.git', ref], text=True)
-    return row.split()[0]
+    tag = urllib.parse.unquote(url.rsplit('/', 1)[1])
+    if not re.fullmatch(r'v?[0-9]+(?:\.[0-9]+){1,2}|dev-[0-9]{4}-[0-9]{2}[a-z]?', tag):
+        raise ValueError('unexpected release tag: ' + tag)
+    ref = 'refs/tags/' + tag
+    targets = tags(repository, ref, ref + '^{}')
+    commit = targets.get(ref + '^{}', targets.get(ref))
+    if not commit or not re.fullmatch('[0-9a-f]{40}', commit):
+        raise ValueError('unable to resolve published tag ' + tag)
+    return tag.removeprefix('v'), commit
 
 
 def emscripten():
-    tags = json.loads(curl('https://raw.githubusercontent.com/emscripten-core/emsdk/main/emscripten-releases-tags.json'))
-    return tags['aliases']['latest']
+    data = json.loads(curl('https://raw.githubusercontent.com/emscripten-core/emsdk/main/emscripten-releases-tags.json'))
+    version = data['aliases']['latest']
+    return version, data['releases'][version]
 
 
 def homebrew(name):
-    return json.loads(curl(f'https://formulae.brew.sh/api/formula/{name}.json'))['versions']['stable']
+    formula = json.loads(curl(f'https://formulae.brew.sh/api/formula/{name}.json'))
+    return formula['versions']['stable'], pins.formula_revision(formula['revision'])
 
 
 def node():
     releases = json.loads(curl('https://nodejs.org/dist/index.json'))
-    return next(item['version'][1:] for item in releases if re.fullmatch(r'v\d+\.\d+\.\d+', item['version']))
+    return next(item['version'][1:] for item in releases if re.fullmatch(r'v\d+\.\d+\.\d+', item['version'])), None
 
 
-def main():
+def updates(native, locks, font):
+    odin = native['odin']
+    revisions = native['homebrew_revisions']
+    checks = [
+        ('odin', odin['version'], odin['revision'], lambda: release('odin-lang/Odin')),
+        ('node', native['node']['version'], None, node),
+        ('llvm', odin['llvm'], revisions['llvm'], lambda: homebrew('llvm')),
+        ('lld', odin['lld'], revisions['lld'], lambda: homebrew('lld')),
+        ('raylib', native['raylib']['version'], native['raylib']['url'].rsplit('/', 1)[1], lambda: release('raysan5/raylib')),
+        ('emscripten', native['emscripten']['version'], native['emscripten']['release'], emscripten),
+        ('playwright', native['playwright']['version'], None,
+         lambda: (json.loads(curl('https://registry.npmjs.org/playwright/latest'))['version'], None)),
+    ]
+    for name, lock in locks.items():
+        checks.append((name, lock['version'], lock['revision'], lambda repo=lock['repository']: release(repo)))
     failed = False
-    font = (root / 'example/showcase/asset/VENDORING.md').read_text()
-    match = re.search(r'commit is `([0-9a-f]{40})`', font)
-    if not match:
-        sys.exit('Missing showcase font revision')
-    for name, lookup in [('odin', lambda: release('odin-lang/Odin')), ('node', node),
-                         ('llvm', lambda: homebrew('llvm')), ('lld', lambda: homebrew('lld')),
-                         ('raylib', lambda: release('raysan5/raylib')), ('emscripten', emscripten),
-                         ('playwright', lambda: json.loads(curl('https://registry.npmjs.org/playwright/latest'))['version']),
-                         ('font', lambda: revision('googlefonts/atkinson-hyperlegible-next', 'HEAD')),
-                         ('odin-lint', lambda: release('IgneousRed/odin-lint')),
-                         ('odin-lint-main', lambda: revision('IgneousRed/odin-lint')),
-                         ('odin-fuzz', lambda: release('IgneousRed/odin-fuzz'))]:
+    for name, version, revision, lookup in checks:
         try:
-            if name == 'font':
-                current = match[1]
-            elif name in ('llvm', 'lld'):
-                current = pins['odin'][name]
-            elif name in pins:
-                current = pins[name]['version']
+            latest, target = lookup()
+            if name != 'odin' and not re.fullmatch(r'[0-9]+(?:\.[0-9]+){1,2}', latest):
+                raise ValueError('invalid stable version')
+            if name in ('llvm', 'lld'):
+                current = f'{version} (revision {revision})'
+                stable = f'{latest} (revision {target})'
+                if (version, revision) == (latest, target):
+                    print(name, current, 'matches Homebrew stable')
+                else:
+                    print(name, 'pinned', current, 'Homebrew stable', stable,
+                          'held pending coordinated Odin rebuild and llvm_sancov verification')
+                continue
+            if revision and not re.fullmatch('[0-9a-f]{40}', target):
+                raise ValueError('missing stable revision')
+            if (version, revision) == (latest, target):
+                print(name, version, 'matches stable release')
             else:
-                lock = json.loads((root / (name.removesuffix('-main') + '.lock.json')).read_text())
-                current = lock['revision' if name.endswith('-main') else 'version']
-            latest = lookup()
-            print(name, current, 'current' if latest == current else 'upstream ' + latest, flush=True)
-        except (OSError, ValueError, KeyError, IndexError, StopIteration, subprocess.CalledProcessError) as error:
-            print(name, 'update check failed:', error, file=sys.stderr)
+                current = f'{version} ({revision})' if revision else version
+                published = f'{latest} ({target})' if target else latest
+                print(name, 'pinned', current, 'differs from stable', published)
+        except (OSError, ValueError, TypeError, KeyError, IndexError, StopIteration, subprocess.SubprocessError) as error:
+            print(name, 'stable lookup failed:', error, file=sys.stderr)
             failed = True
+    try:
+        refs = tags('googlefonts/atkinson-hyperlegible-next')
+        print('font', font, 'no upstream tags' if not refs else 'review upstream tags for this source snapshot')
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        print('font tag lookup failed:', error, file=sys.stderr)
+        failed = True
     return 2 if failed else 0
 
 
+def main():
+    args = sys.argv[1:]
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
+                                     usage='%(prog)s [--local NAME=PATH ...] [--offline [--staged]]')
+    parser.add_argument('--offline', action='store_true', help='only validate declarations and explicit local inputs')
+    parser.add_argument('--staged', action='store_true', help='check the Git index without overrides (requires --offline)')
+    # Decide before opening local configuration, even if it is malformed.
+    if '--staged' in args and '--local' in args:
+        parser.error('--staged cannot be combined with --local')
+    paths = {} if '--staged' in args else pins.local_paths(args, root)
+    options = parser.parse_args(args)
+    if options.staged and not options.offline:
+        parser.error('--staged requires --offline')
+    read = staged if options.staged else working
+    native, lint, fuzz = pins.read_locks(read)
+    locks = {'odin-lint': lint, 'odin-fuzz': fuzz}
+    local_inputs(paths, locks)
+    pins.verify(native, lint, fuzz, read('tool/odin-path'))
+    font = font_revision(read, native['showcase_font'])
+    for name, lock in locks.items():
+        print(name, 'pinned', lock['version'], lock['revision'])
+    print('Staged' if options.staged else 'Working tree', 'dependency declarations, bootstrap and font verified.', flush=True)
+    return 0 if options.offline else updates(native, locks, font)
+
+
 if __name__ == '__main__':
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as error:
+        sys.exit('check-deps: ' + str(error))

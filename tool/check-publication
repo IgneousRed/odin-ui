@@ -30,7 +30,7 @@ src/input/input.odin src/layout/layout.odin src/raylib/raylib.odin src/text/text
 test/consumer/main.odin test/draw_tests/draw_tests.odin test/input_tests/input_tests.odin
 test/layout_tests/layout_tests.odin test/raylib_tests/raylib_tests.odin test/text_tests/text_tests.odin
 tool/build-example.sh tool/check-deps tool/check-publication tool/check-vendored.sh tool/check.sh
-tool/dev tool/native.lock.json tool/odin-path tool/odin.sh tool/package.sh tool/precommit
+tool/dev tool/native.lock.json tool/odin-path tool/odin.sh tool/package.sh tool/pins.py tool/precommit
 tool/providers.py tool/run-odin-fuzz.py tool/test-dev.py tool/test-web-host.mjs
 tool/test_fuzz_driver.py tool/test_replay.py tool/test_web_toolchain.py tool/web-toolchain.sh
 """.split())

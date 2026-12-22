@@ -1,22 +1,53 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
-import {readFile, mkdtemp, rm} from 'node:fs/promises';
-import {createServer} from 'node:http';
-import {resolve} from 'node:path';
+import {readFile, realpath, stat} from 'node:fs/promises';
+import {userInfo} from 'node:os';
+import {basename, dirname, join} from 'node:path';
 
-// Chromium's debugging pipe avoids a package dependency and a public debug port.
-// The only served files are the actual linked showcase, on an ephemeral loopback port.
-const root = resolve(process.argv[2] ?? '.work/build/web');
-const directory = await mkdtemp(resolve('.work/web-browser-'));
-const browser = spawn(process.env.CHROMIUM_BIN ?? 'chromium', [
-  '--headless', '--no-first-run', '--no-default-browser-check',
+// Only the isolated copy prepared by tool/dev --web-smoke may launch a browser.
+const work = process.cwd();
+const info = await stat(work);
+if (dirname(work) !== await realpath('/tmp') || !basename(work).startsWith('odin-ui-web-') ||
+    info.uid !== process.getuid() || (info.mode & 0o077) !== 0 ||
+    import.meta.dirname !== work || process.env.HOME !== work || process.env.TMPDIR !== work) {
+  throw new Error('Use ./script/check-web.sh to run in a private temporary directory.');
+}
+let executable = '/usr/bin/chromium';
+if (process.platform === 'darwin') {
+  const tools = dirname(process.execPath);
+  const home = userInfo().homedir;
+  const base = join(home, 'Library/Application Support/odin-ui');
+  if (dirname(tools) !== base || !/^web-smoke-[a-f0-9]{24}$/.test(basename(tools))) {
+    throw new Error('Use the stable browser tools from ./tool/dev setup --web --browser.');
+  }
+  // Only the provider passes a signed shell after checking its receipt and bytes.
+  executable = process.argv[2] === '--signed-shell'
+    ? process.argv[3]
+    : join(tools, 'chrome-headless-shell-mac-arm64/chrome-headless-shell');
+  assert.equal(basename(executable), 'chrome-headless-shell');
+  assert.equal(await realpath(executable), executable, 'Browser tools cannot be symlinks');
+}
+const types = {'index.html': 'text/html', 'showcase.js': 'text/javascript',
+  'odin.js': 'text/javascript', 'showcase.wasm': 'application/wasm'};
+// Serve the real linked files through the debugging pipe, without a listening socket.
+const origin = 'https://odin-ui.invalid/';
+const responses = new Map();
+for (const [name, value] of Object.entries(types)) {
+  responses.set(origin + name, {responseCode: 200, responseHeaders: [{name: 'Content-Type', value}],
+    body: await readFile(name, 'base64')});
+}
+const browser = spawn(executable, [
+  '--headless', '--no-first-run', '--no-default-browser-check', '--mute-audio',
+  '--disable-background-networking', '--disable-sync', '--deny-permission-prompts',
+  '--password-store=basic', '--disable-extensions',
   // An isolated testing profile must not wait on the user's macOS Keychain.
   ...(process.platform === 'darwin' ? ['--use-mock-keychain'] : []),
   '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
   '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
-  `--user-data-dir=${directory}`, '--remote-debugging-pipe', 'about:blank',
-], {stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe']});
+  `--user-data-dir=${work}/profile`, '--remote-debugging-pipe', 'about:blank',
+], {cwd: work, env: {HOME: work, TMPDIR: work, PATH: '/usr/bin:/bin'},
+    stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe']});
 const pending = new Map();
 const errors = [];
 let sequence = 0;
@@ -28,7 +59,7 @@ function fail(error) {
   for (const request of pending.values()) request.reject(error);
   pending.clear();
 }
-browser.on('error', error => fail(new Error(`Unable to launch Chromium; set CHROMIUM_BIN to an installed executable. ${error.message}`)));
+browser.on('error', error => fail(new Error(`Unable to launch headless Chromium. ${error.message}`)));
 browser.on('exit', (code, signal) => fail(new Error(`Chromium exited (${code ?? signal}). ${browserLog}`)));
 browser.stdio[3].on('error', fail);
 browser.stdio[4].setEncoding('utf8');
@@ -44,6 +75,10 @@ browser.stdio[4].on('data', chunk => {
       pending.delete(message.id);
       if (message.error) request.reject(new Error(JSON.stringify(message.error)));
       else request.resolve(message.result);
+    } else if (message.method === 'Fetch.requestPaused') {
+      const {requestId, request} = message.params;
+      const response = responses.get(request.url) ?? {responseCode: 404};
+      send('Fetch.fulfillRequest', {requestId, ...response}, message.sessionId).catch(fail);
     } else if (message.method === 'Runtime.exceptionThrown') {
       errors.push(message.params.exceptionDetails.exception?.description ?? message.params.exceptionDetails.text);
     } else if (message.method === 'Runtime.consoleAPICalled' && message.params.type === 'error') {
@@ -65,16 +100,6 @@ function send(method, params = {}, sessionId) {
     browser.stdio[3].write(JSON.stringify({id, method, params, sessionId}) + '\0');
   });
 }
-const types = {'index.html': 'text/html', 'showcase.js': 'text/javascript',
-  'odin.js': 'text/javascript', 'showcase.wasm': 'application/wasm'};
-const server = createServer(async (request, response) => {
-  const name = request.url === '/' ? 'index.html' : request.url.slice(1);
-  if (!Object.hasOwn(types, name)) { response.writeHead(404).end(); return; }
-  try {
-    response.writeHead(200, {'Content-Type': types[name]});
-    response.end(await readFile(resolve(root, name)));
-  } catch { response.destroy(); }
-});
 try {
   // Attach directly to a fresh target; no existing browser session is touched.
   const {targetId} = await send('Target.createTarget', {url: 'about:blank'});
@@ -86,11 +111,10 @@ try {
     return result.result.value;
   };
   await call('Runtime.enable');
-  await call('Page.bringToFront');
+  await call('Emulation.setFocusEmulationEnabled', {enabled: true});
+  await call('Fetch.enable', {patterns: [{urlPattern: '*'}]});
   await call('Emulation.setDeviceMetricsOverride', {width: 800, height: 600, deviceScaleFactor: 1, mobile: false});
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  await call('Page.navigate', {url: `http://127.0.0.1:${server.address().port}/`});
+  await call('Page.navigate', {url: origin + 'index.html'});
   await evaluate(`new Promise((resolve, reject) => {
     const deadline = performance.now() + 10000;
     function ready() {
@@ -224,11 +248,8 @@ try {
   assert.deepEqual(errors, [], 'Linked host must produce no runtime errors');
   console.log('Linked Chromium smoke passed: startup, click/cancel, Tab/Shift+Tab, focus loss, UTF-8 editing, and resize.');
 } finally {
-  server.closeAllConnections();
-  if (server.listening) await new Promise(resolve => server.close(resolve));
   browser.kill();
   const terminate = setTimeout(() => browser.kill('SIGKILL'), 5000);
   await stopped;
   clearTimeout(terminate);
-  await rm(directory, {recursive: true, force: true});
 }

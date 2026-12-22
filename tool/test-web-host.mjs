@@ -2,18 +2,20 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-// Execute the real inline host, including event registration order. The linked
-// browser smoke check separately exercises Emscripten's actual GLFW listeners.
+// Execute the real inline host with in-memory window, canvas and GLFW objects.
 const html = readFileSync('example/showcase/index.html', 'utf8');
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const handlers = {window: [], canvas: []};
+let canvasFocusCalls = 0;
 const canvas = {
   addEventListener(type, fn, capture = false) { handlers.canvas.push({type, fn, capture}); },
-  focus() {},
+  focus() { canvasFocusCalls++; },
+  clientWidth: 800, clientHeight: 600,
 };
 const status = {hidden: false};
 const errors = [];
 let nextFrame;
+const frames = [];
 let glfwCalls = 0;
 let held = false;
 const GLFW = {
@@ -39,7 +41,7 @@ const context = vm.createContext({
     for (const [type, fn] of [['keydown', GLFW.onKeydown], ['keypress', GLFW.onKeyPress], ['keyup', GLFW.onKeyup]]) {
       window.addEventListener(type, fn, true);
     }
-  }, ui_frame() {}},
+  }, ui_frame(width, height) { frames.push([width, height]); }},
 });
 vm.runInContext(script, context);
 function dispatch(key, shiftKey = false, target = canvas, type = 'keydown') {
@@ -68,6 +70,14 @@ function dispatch(key, shiftKey = false, target = canvas, type = 'keydown') {
 context.Module.onRuntimeInitialized();
 assert.equal(status.hidden, true);
 assert.equal(typeof nextFrame, 'function');
+assert.equal(canvasFocusCalls, 1);
+dispatch('', false, canvas, 'pointerdown');
+assert.equal(canvasFocusCalls, 2);
+nextFrame();
+canvas.clientWidth = 320;
+canvas.clientHeight = 0;
+nextFrame();
+assert.deepEqual(frames, [[800, 600], [320, 1]]);
 assert.deepEqual(dispatch('Tab'), {stopped: true, prevented: false});
 assert.deepEqual(dispatch('Tab', true), {stopped: true, prevented: false});
 assert.equal(glfwCalls, 0);
@@ -104,4 +114,4 @@ vm.runInNewContext(readFileSync('example/showcase/odin-library.js', 'utf8'), {
 });
 assert.equal(library.write(1, 2, 3), '1,2,3');
 assert.equal(library.rand_bytes(4, 5), '4,5');
-console.log('Web host checks passed: keyboard routing, frame failure, and Odin import forwarding.');
+console.log('Web host checks passed: canvas focus, resizing, keyboard routing, frame failure and Odin imports.');

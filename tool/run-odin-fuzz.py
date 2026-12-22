@@ -89,9 +89,11 @@ def main():
     # Recreate the locked environment offline, even in an edited or stale shell.
     inherited = os.environ.copy()
     providers.verify_pins()
+    paths = providers.local_paths([])
     providers.base_environment()
-    providers.activate(providers.compiler())
-    providers.fuzz_profile()
+    inputs = providers.select_inputs(paths)
+    providers.activate(providers.compiler(), inputs)
+    fuzz = providers.fuzz_profile(inputs)
     environment = locked_fuzz_environment(inherited, os.environ.copy())
     odin = environment['ODIN']
     report = subprocess.check_output([odin, 'report'], env=environment, text=True)
@@ -113,10 +115,13 @@ def main():
         thread_flags = [] if options.thread_count is None else [f'-thread-count:{options.thread_count}']
         subprocess.run([str(ROOT / 'tool/check.sh'), *thread_flags], cwd=ROOT, env=environment, check=True)
     base = ROOT / '.local/fuzz'
+    if 'odin-fuzz' in inputs:
+        base /= fuzz['revision']
     base.mkdir(parents=True, exist_ok=True)
     run = Path(tempfile.mkdtemp(prefix='campaign-', dir=base))
     metadata = {
-        'tool': providers.FUZZ, 'odin_report': report, 'compiler_sha256': digest(odin), 'llvm_tools': llvm_tools, 'native_library_directory': libraries,
+        'tool': fuzz, 'lint': inputs.get('odin-lint', (providers.LINT, None))[0],
+        'odin_report': report, 'compiler_sha256': digest(odin), 'llvm_tools': llvm_tools, 'native_library_directory': libraries,
         'source': source_identity(environment), 'configuration_sha256': digest(ROOT / 'odin-fuzz.json'),
         'seed': options.seed, 'budget': options.budget, 'thread_count': options.thread_count,
         'prerequisites': 'caller-verified' if options.skip_checks else 'passed',

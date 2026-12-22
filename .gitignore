@@ -1,6 +1,6 @@
-/.private/
-/.local/
-/.work/
+.private/
+.local/
+.work/
 /binaries/
 .DS_Store
 __pycache__/

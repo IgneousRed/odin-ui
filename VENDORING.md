@@ -1,6 +1,6 @@
 # Copy Odin UI into your project
 
-Current release: [v0.2.20](https://github.com/IgneousRed/odin-ui/releases/tag/v0.2.20).
+Current release: [v0.2.21](https://github.com/IgneousRed/odin-ui/releases/tag/v0.2.21).
 
 Choose a published version from the
 [releases page](https://github.com/IgneousRed/odin-ui/releases) and download its
